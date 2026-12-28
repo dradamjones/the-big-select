@@ -227,6 +227,34 @@ function docks() {
   return a;
 }
 
+/* ---------- the locker room: The Name on the Locker ---------- */
+function lockers() {
+  const a = new Art(384, 216);
+  a.grad(0, 0, 384, 160, ['n1', 'n2', 'n3']);
+  for (let y = 8; y < 160; y += 9) for (let x = (y % 2) * 9; x < 384; x += 18) { a.rect(x, y, 17, 1, 'n1'); a.rect(x, y, 1, 9, 'n1'); }    // cold tiles
+  for (const [y, c] of [[10, 'n4'], [19, 'b3']]) { a.rect(0, y, 384, 5, 'k'); a.rect(0, y + 1, 384, 2, c); for (let x = 30; x < 384; x += 88) a.rect(x, y - 1, 5, 7, 'k'); }
+  a.grad(0, 160, 384, 56, ['n2', 'n1', 'k']); for (let x = -40; x < 420; x += 40) a.line(x + 40, 160, x, 215, 'n1'); a.rect(0, 159, 384, 2, 'k');
+  for (let i = 0; i < 10; i++) {
+    const x = 18 + i * 35, open = i === 6;
+    a.rect(x, 52, 34, 110, 'k'); a.rect(x + 1, 53, 32, 107, 'g1');
+    if (open) continue;
+    a.rect(x + 1, 53, 32, 1, 'g3'); a.rect(x + 1, 53, 1, 107, 'g2'); for (let j = 0; j < 4; j++) { a.rect(x + 9, 60 + j * 4, 16, 1, 'k'); a.rect(x + 9, 144 + j * 4, 16, 1, 'k'); }
+    a.rect(x + 11, 82, 12, 6, 'n6'); a.rect(x + 13, 84, 8, 1, 'n3'); a.rect(x + 27, 104, 2, 9, 'n6'); if (i % 3 === 1) a.rect(x + 26, 113, 4, 4, 'a3');
+  }
+  a.rect(62, 32, 156, 15, 'k'); a.rect(63, 33, 154, 13, 'b3'); a.text(77, 35, 'NIGHT CHILL STORE', 'n7', 2);                                      // faded stencil
+  // the open one, with the coat still in it
+  a.rect(229, 54, 32, 106, 'k'); a.rect(231, 56, 28, 102, 'b1'); a.rect(231, 64, 28, 2, 'b4'); a.rect(244, 66, 2, 6, 'n6'); a.line(236, 77, 245, 71, 'n6'); a.line(254, 77, 245, 71, 'n6');
+  a.poly([[234, 78], [242, 73], [248, 73], [256, 78], [257, 136], [233, 136]], 'a2'); a.poly([[245, 76], [255, 79], [257, 136], [246, 136]], 'a3'); a.line(245, 76, 245, 136, 'a1'); a.poly([[241, 73], [249, 73], [245, 88]], 'a1'); for (const y of [94, 106, 118]) a.rect(247, y, 2, 2, 'a5'); a.rect(249, 109, 6, 1, 'a1'); a.rect(243, 75, 4, 3, 'w');
+  a.poly([[263, 53], [286, 47], [286, 170], [263, 161]], 'k'); a.poly([[264, 55], [284, 50], [284, 167], [264, 159]], 'g2'); a.rect(270, 80, 9, 5, 'n6');
+  // lamp
+  a.light((f) => a.poly([[240, 34], [252, 34], [318, 200], [176, 200]], f), (x, y) => 0.6 - (y - 34) / 420); a.light((f) => a.oval(247, 188, 74, 12, f), 0.8);
+  a.rect(245, 0, 2, 26, 'k'); a.poly([[241, 24], [251, 24], [259, 33], [233, 33]], 'k'); a.rect(237, 33, 18, 2, 'a5');
+  // bench, and somebody looking
+  a.rect(28, 178, 132, 5, 'b4'); a.rect(28, 178, 132, 1, 'a2'); a.rect(28, 183, 132, 2, 'k'); for (const x of [40, 142]) a.rect(x, 185, 5, 20, 'k'); a.rect(66, 170, 12, 8, 'k'); a.rect(68, 171, 8, 6, 'n5');
+  figure(a, 196, 200, { rim: 'a4' });
+  return a;
+}
+
 /* ---------- portraits, 64 x 64, lit from the right ---------- */
 function face(draw, bg) { const a = new Art(64, 64); a.grad(0, 0, 64, 64, bg); for (let i = 0; i < 7; i++) a.light((f) => a.poly([[34, 4 + i * 9], [64, i * 9 - 2], [64, i * 9 + 2], [34, 8 + i * 9]], f), 0.5, COOL); draw(a); return a; }
 function head(a, [d, m, l, h], { jaw = 0 } = {}) {
@@ -260,6 +288,13 @@ const portraits = {
     head(a, ['s2', 's3', 's4', 's5'], { jaw: 2 }); a.oval(32, 18, 13.5, 12, 's3'); a.oval(36, 16, 8, 8, 's4'); a.rect(38, 10, 4, 2, 's5'); a.rect(15, 21, 4, 12, 'n5'); a.rect(45, 21, 4, 12, 'n7');
     eyes(a, 'n3', 'n6'); for (const x of [21, 34]) { a.rect(x, 27, 10, 1, 'k'); a.rect(x, 33, 10, 1, 'k'); a.rect(x, 27, 1, 7, 'k'); a.rect(x + 9, 27, 1, 7, 'k'); } a.rect(31, 29, 3, 1, 'k'); a.poly([[25, 42], [28, 38], [38, 38], [41, 42], [33, 41]], 'n6'); a.rect(29, 44, 8, 1, 's1'); a.line(24, 20, 40, 20, 's2');
   }, ['g2', 'g1', 'n1']),
+  // Wilhelmina Stokes: cold stores, twenty years of them
+  stokes: face((a) => {
+    a.poly([[2, 64], [7, 52], [22, 46], [43, 46], [58, 52], [62, 64]], 'n3'); a.poly([[43, 46], [58, 52], [62, 64], [44, 64]], 'n4'); a.poly([[20, 46], [45, 46], [47, 54], [33, 58], [18, 54]], 'a2'); a.poly([[34, 46], [45, 46], [47, 54], [34, 58]], 'a3'); a.line(58, 52, 62, 63, 'n6');
+    a.rect(15, 22, 5, 24, 'b1'); a.rect(45, 22, 5, 24, 'b3');
+    head(a, ['s1', 's2', 's3', 's4'], { jaw: 1 }); eyes(a, 'b1', 'b1'); a.rect(28, 42, 9, 1, 's1'); a.rect(22, 36, 2, 1, 's1'); a.rect(41, 36, 2, 1, 's2');
+    a.poly([[16, 23], [17, 11], [26, 4], [40, 4], [48, 11], [49, 23]], 'r2'); a.poly([[36, 4], [40, 4], [48, 11], [49, 23], [40, 23]], 'r3'); a.rect(15, 19, 35, 6, 'r1'); for (let x = 16; x < 50; x += 3) a.rect(x, 19, 1, 6, 'r2'); a.rect(30, 1, 7, 5, 'r3');
+  }, ['n5', 'n4', 'n3']),
   // Odile Marsh: internal audit, never known to be wrong
   marsh: face((a) => {
     a.poly([[4, 64], [9, 54], [24, 48], [41, 48], [56, 54], [60, 64]], 'g1'); a.poly([[41, 48], [56, 54], [60, 64], [44, 64]], 'g2'); a.poly([[23, 46], [42, 46], [44, 54], [33, 60], [21, 54]], 'n7'); a.line(56, 54, 60, 63, 'g3');
@@ -272,5 +307,5 @@ const portraits = {
 
 const out = new URL('../src/art/', import.meta.url);
 mkdirSync(out, { recursive: true });
-for (const [name, a] of Object.entries({ street: street(), office: office(), finance: finance(), docks: docks(), ...portraits })) { writeFileSync(new URL(`${name}.png`, out), a.png()); }
+for (const [name, a] of Object.entries({ street: street(), office: office(), finance: finance(), docks: docks(), lockers: lockers(), ...portraits })) { writeFileSync(new URL(`${name}.png`, out), a.png()); }
 console.log('Drew src/art/');

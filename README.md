@@ -8,7 +8,8 @@ The firm, the people, the data and the crimes are all invented.
 
 | Case | Depth | Practises |
 |---|---|---|
-| The Ghost on the Payroll | Shallow water | Date-effective joins, active staff, rehires |
+| The Name on the Locker | Dry land | Starts from `SELECT *`: columns, `WHERE`, `SYSDATE`, `TRUNC`, a first join |
+| The Ghost on the Payroll | Shallow water | Active staff, joins, `GROUP BY`, `NOT EXISTS`, rehires |
 | The Report That Lied | Rising tide | Reconciling OTBI with BI Publisher, duplicate causes, backdated changes |
 | Chain of Command | Deep water | `CONNECT BY`, organisation trees, tree versions, reporting lines |
 
@@ -34,6 +35,8 @@ In the repository, go to **Settings > Pages** and set **Source** to **GitHub Act
 - `src/js/prelude.js` adds Oracle functions and operators to [PGlite](https://pglite.dev), which is Postgres compiled for the browser.
 - `src/js/data.js` builds two sets of books from fixed seeds. An answer has to be right on both, which catches hard-coding.
 - `scripts/art.mjs` draws the pixel art in `src/art/`, using one shared palette. Run `npm run art` after changing it.
+- `src/js/palette.js` works out the query buttons for each question and where each press lands. The tests build every model answer from buttons alone.
+- `src/js/guide.js` explains each piece of SQL the first time a question needs it.
 - `src/js/cases.js` holds the stories, questions, hints, model answers and "traps": plausible wrong answers that the tests make sure are refused.
 
 ## Tests

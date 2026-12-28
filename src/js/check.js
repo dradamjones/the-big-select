@@ -28,7 +28,7 @@ export function compare(got, want, { ordered = false } = {}) {
   let why = got.rows.length === want.rows.length
     ? `The row count is right at ${want.rows.length}, but only ${hit} of them match.`
     : `You have ${plural(got.rows.length, 'row')}; the truth has ${want.rows.length}. ${hit} of yours check out.`;
-  if (dup > 0 && got.rows.length > want.rows.length) why += ` ${plural(dup, 'row')} ${dup === 1 ? 'is a repeat' : 'are repeats'}: something in a join is matching more than once.`;
+  if (dup > 0 && got.rows.length > want.rows.length) why += ` ${plural(dup, 'row')} ${dup === 1 ? 'is a repeat' : 'are repeats'}: something is being matched more than once.`;
   return { ok: false, why };
 }
 

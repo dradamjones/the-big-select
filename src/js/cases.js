@@ -8,13 +8,176 @@ AND    paam.effective_latest_change = 'Y'`;
 
 export const CASES = [
   {
+    id: 'locker',
+    scene: 'lockers',
+    client: 'stokes',
+    clientName: 'Wilhelmina Stokes, Cold Stores',
+    title: 'The Name on the Locker',
+    depth: 'Dry land',
+    teaches: 'Starts from SELECT * and builds up, one word at a time',
+    brief: [
+      'It was early and it was wet. Wilhelmina Stokes runs the cold stores at Harlan Quay Freight, and she’d found a locker nobody had opened in years.',
+      'Inside was a good wool coat with fourteen pounds in the pocket. The label said **O. Osei**. The stencil on the door said **Night Chill Store**.',
+      '“There’s no Night Chill Store,” she said. “And I’ve never heard of an O. Osei. But it’s a good coat, and somebody’s cold.”',
+      'She sat me down at her terminal. I know people. I don’t know much SQL. We’d have to start at the beginning.',
+    ],
+    params: [],
+    questions: [
+      {
+        title: 'The whole drawer',
+        text: ['Departments first. They live in a table with a long name: `HR_ALL_ORGANIZATION_UNITS_F_VL`.', 'Show **everything** in it.'],
+        columns: ['every column'],
+        hints: ['Press `SELECT`, then `*`, then `FROM`, then the name of the table.', 'The `*` and the table’s name are both at the top of the table’s card.', 'It’s four pieces long: `SELECT * FROM hr_all_organization_units_f_vl`.'],
+        answer: `SELECT *
+FROM   hr_all_organization_units_f_vl`,
+        traps: [`SELECT * FROM hr_all_organization_units_f_vl WHERE organization_id = 116`],
+        after: 'Twenty rows. It’s all in there somewhere, which is what people say about haystacks.',
+      },
+      {
+        title: 'Just what I need',
+        text: ['The dates were making my eyes ache.', 'Show the same rows, but only the **number** and **name** of each department.'],
+        columns: ['organization ID', 'name'],
+        hints: ['Name the columns you want in place of the `*`.', 'Separate them with a comma. If you use the buttons, the comma goes in by itself.', 'Start with `SELECT organization_id, name`.'],
+        answer: `SELECT organization_id, name
+FROM   hr_all_organization_units_f_vl`,
+        traps: [`SELECT name, organization_id FROM hr_all_organization_units_f_vl WHERE organization_id > 111`],
+        after: 'Better. And there it was, a few lines down: Night Chill Store. So it had been real once.',
+      },
+      {
+        title: 'The place that isn’t there',
+        text: ['“I told you,” Stokes said. “There’s no such place.” The table said otherwise, so I asked it when.', 'Show the name and **end date** of the department called **Night Chill Store**.'],
+        columns: ['name', 'effective end date'],
+        hints: ['Use `WHERE` to keep one row.', 'The test is on the `NAME` column. You’ll find the name in quotes under Filters.', 'End with `WHERE name = \'Night Chill Store\'`.'],
+        answer: `SELECT name, effective_end_date
+FROM   hr_all_organization_units_f_vl
+WHERE  name = 'Night Chill Store'`,
+        traps: [`SELECT name, effective_end_date FROM hr_all_organization_units_f_vl`],
+        after: 'It ended on 31 March 2023. Departments don’t die, though. Look at that number again: 116.',
+      },
+      {
+        title: 'New paint, same door',
+        text: ['A name can change. The number underneath doesn’t.', 'Show the name, start date and end date of every row for department number **116**.'],
+        columns: ['name', 'effective start date', 'effective end date'],
+        hints: ['The number is in `ORGANIZATION_ID`.', 'Numbers don’t need quotes.', 'End with `WHERE organization_id = 116`.'],
+        answer: `SELECT name, effective_start_date, effective_end_date
+FROM   hr_all_organization_units_f_vl
+WHERE  organization_id = 116`,
+        traps: [`SELECT name, effective_start_date, effective_end_date FROM hr_all_organization_units_f_vl WHERE name = 'Cold Store Night'`],
+        after: 'Night Chill Store, then Cold Store Night from the very next day. The year 4712 is how Oracle says “until further notice”. Stokes looked at the ceiling. “I’ve run it for years,” she said. “Nobody told me it had a maiden name.”',
+      },
+      {
+        title: 'Two Oseis',
+        text: ['Now the coat. People’s names have their own table, `PER_PERSON_NAMES_F`.', 'Find everybody whose last name is, or was, **Osei**. Show their person ID, display name and the end date of that name.'],
+        columns: ['person ID', 'display name', 'effective end date'],
+        hints: ['It’s the same shape as before, with a different table.', 'The test is on `LAST_NAME`.', 'End with `WHERE last_name = \'Osei\'`.'],
+        answer: `SELECT person_id, display_name, effective_end_date
+FROM   per_person_names_f
+WHERE  last_name = 'Osei'`,
+        traps: [`SELECT person_id, display_name, effective_end_date FROM per_person_names_f`],
+        after: 'Two of them. Yusuf was still Osei. Omar’s name had an end date on it, and it wasn’t in the year 4712.',
+      },
+      {
+        named: true,
+        title: 'The name that stopped',
+        text: ['“People don’t just stop having a name,” Stokes said.', 'Find the **Osei** whose name ended **before today**. Show the person ID and display name.'],
+        columns: ['person ID', 'display name'],
+        hints: ['You need two tests, joined with `AND`.', '`SYSDATE` is today. A date before today is less than it.', 'The second test is `effective_end_date < SYSDATE`.'],
+        answer: `SELECT person_id, display_name
+FROM   per_person_names_f
+WHERE  last_name = 'Osei'
+AND    effective_end_date < SYSDATE`,
+        traps: [`SELECT person_id, display_name FROM per_person_names_f WHERE last_name = 'Osei'`],
+        after: 'Omar Osei, person 300300. I had a name that had stopped and a number that hadn’t. I knew which one to follow.',
+      },
+      {
+        named: true,
+        ordered: true,
+        title: 'What he goes by now',
+        text: ['Same trick as the department. Forget the name and follow the number.', 'Show the start date and display name of every row for person **300300**, **earliest first**.'],
+        columns: ['effective start date', 'display name'],
+        hints: ['Test `PERSON_ID`, not the name.', 'Sort with `ORDER BY`. It goes last.', 'End with `WHERE person_id = 300300 ORDER BY effective_start_date`.'],
+        answer: `SELECT effective_start_date, display_name
+FROM   per_person_names_f
+WHERE  person_id = 300300
+ORDER  BY effective_start_date`,
+        traps: [`SELECT effective_start_date, display_name FROM per_person_names_f WHERE person_id = 300300 ORDER BY effective_start_date DESC`],
+        after: 'Omar Osei until December 2024, Omar Adeyemi ever since. “Omar?” said Stokes. “I know Omar. He got married. He’s been complaining about the cold for two winters.”',
+      },
+      {
+        title: 'As things stand',
+        text: ['The coat had an owner. But Stokes wanted the board by the door put right, with no dead names on it.', 'List the departments that exist **today**. That means today falls between the start date and the end date.'],
+        columns: ['name'],
+        hints: ['Use `BETWEEN`. It has its own `AND` in the middle.', 'Start the test with `SYSDATE`, not with a column.', 'End with `WHERE SYSDATE BETWEEN effective_start_date AND effective_end_date`.'],
+        answer: `SELECT name
+FROM   hr_all_organization_units_f_vl
+WHERE  SYSDATE BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT name FROM hr_all_organization_units_f_vl`],
+        after: 'Eighteen, down from twenty. That one line is most of what there is to know about Fusion tables. Any table with an F or an M on the end of its name wants it.',
+      },
+      {
+        title: 'Names in use',
+        text: ['“Now the people,” said Stokes. “Their proper names, one each.” Some people have a second, local version of their name on file. The one reports use has a `NAME_TYPE` of `GLOBAL`.', 'List the **global** names in use today. This time, take the time of day off `SYSDATE` with `TRUNC`.'],
+        columns: ['display name'],
+        hints: ['Use two tests: one on `NAME_TYPE` and one on the dates.', 'It’s the last date test again, with `TRUNC(SYSDATE)` where `SYSDATE` was.', 'End with `WHERE name_type = \'GLOBAL\' AND TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`.'],
+        answer: `SELECT display_name
+FROM   per_person_names_f
+WHERE  name_type = 'GLOBAL'
+AND    TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT display_name FROM per_person_names_f WHERE TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`],
+        after: 'Plain `SYSDATE` would have worked this morning, as it happens. It goes wrong on somebody’s last day, and you don’t find out until they tell you. `TRUNC` is cheap insurance.',
+      },
+      {
+        named: true,
+        title: 'Two drawers at once',
+        text: ['Nobody at Harlan Quay says “person 300300”. They use a person number, and that’s in another table, `PER_ALL_PEOPLE_F`.', 'Show the **person number** and **display name** in each row for person 300300. The number comes from one table and the name from the other.'],
+        columns: ['person number', 'display name'],
+        hints: ['Put both tables after `FROM`, with a comma between them.', 'Both have a `PERSON_ID`. Rows belong together when those match.', 'You need two tests: `papf.person_id = ppnf.person_id` and `papf.person_id = 300300`.'],
+        answer: `SELECT papf.person_number, ppnf.display_name
+FROM   per_all_people_f papf, per_person_names_f ppnf
+WHERE  papf.person_id = ppnf.person_id
+AND    papf.person_id = 300300`,
+        traps: [`SELECT papf.person_number, ppnf.display_name FROM per_all_people_f papf, per_person_names_f ppnf WHERE papf.person_id = 300300`],
+        after: 'Number 1104, two names, one man. Leave out the matching line and you’d have paired him with everybody in the building.',
+      },
+      {
+        key: 'ghost.1',
+        title: 'Everybody on file',
+        text: ['“One more,” said Stokes. “A proper list for the wall. Everybody, once each, so this doesn’t happen again.” You’ve already got all the pieces.',
+          'List everyone on file **as of today**, with their person number and global name. Both tables have start and end dates, so check both.'],
+        columns: ['person number', 'display name'],
+        hints: ['Start from your last answer and take out the test for 300300.',
+          'Add `ppnf.name_type = \'GLOBAL\'`, so nobody appears twice.',
+          'Then add the `TRUNC(SYSDATE) BETWEEN` test twice: once with `papf.` dates and once with `ppnf.` dates.'],
+        answer: `SELECT papf.person_number, ppnf.display_name
+FROM   per_all_people_f papf, per_person_names_f ppnf
+WHERE  papf.person_id = ppnf.person_id
+AND    ppnf.name_type = 'GLOBAL'
+AND    TRUNC(SYSDATE) BETWEEN papf.effective_start_date AND papf.effective_end_date
+AND    TRUNC(SYSDATE) BETWEEN ppnf.effective_start_date AND ppnf.effective_end_date`,
+        traps: [`SELECT papf.person_number, ppnf.display_name FROM per_all_people_f papf, per_person_names_f ppnf WHERE papf.person_id = ppnf.person_id`,
+          `SELECT papf.person_number, ppnf.display_name FROM per_all_people_f papf, per_person_names_f ppnf WHERE papf.person_id = ppnf.person_id AND ppnf.name_type = 'GLOBAL' AND SYSDATE BETWEEN papf.effective_start_date AND papf.effective_end_date`],
+        after: 'It’s a long list, and it’s right. An hour ago I couldn’t have picked out one column.',
+      },
+    ],
+    close: [
+      'Omar Adeyemi put the coat on in the corridor. It was a little tight. He found the fourteen pounds and laughed, and then he went quiet, the way people do when an old name catches up with them.',
+      '“You’re good at this,” said Stokes. “You should talk to Ines Calloway, upstairs in Payroll. She’s got a list as well. She says it’s the wrong length.”',
+    ],
+    lessons: [
+      'Names change and IDs don’t. Join and search on the ID.',
+      'Tables ending in `_F` or `_M` keep history, so nearly every query needs `TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`, once for each of them.',
+      'The end date 31-DEC-4712 means the row is still in force.',
+      'Names need `NAME_TYPE = \'GLOBAL\'`, or some people appear twice.',
+    ],
+  },
+  {
     id: 'ghost',
     scene: 'office',
     client: 'calloway',
     clientName: 'Ines Calloway, People and Payroll',
     title: 'The Ghost on the Payroll',
     depth: 'Shallow water',
-    teaches: 'Date-effective joins, active staff, people who come back',
+    teaches: 'Joins, counting, and finding what isn’t there',
     brief: [
       'The rain had been working on Port Verity since Tuesday and it was starting to win. I had my feet on the desk and a cold coffee going colder when Ines Calloway called. She runs People and Payroll at Harlan Quay Freight, and she doesn’t waste words, so when she spent four of them saying “something is not right” I took my feet down.',
       '“The wage bill is up and the headcount isn’t,” she said. “I’ve asked three people why. I got three answers.”',
@@ -25,29 +188,50 @@ export const CASES = [
     params: [{ name: 'P_PAY_DATE', type: 'date', values: both(PAY_DATE), note: 'The October pay run' }],
     questions: [
       {
-        title: 'Everybody on file',
-        text: ['I started where you always start, with a list of names. The person table remembers everyone who ever clocked in, and it remembers some of them twice.',
-          'List everyone on file **as of today**, once each, with the name reports use.'],
-        columns: ['person number', 'display name'],
-        hints: ['Both tables are date-effective. `SYSDATE` has to fall between the start and end dates of each one, not just the first.',
-          'Some people have two current names. Look at `NAME_TYPE`.',
-          'Join `PER_ALL_PEOPLE_F` to `PER_PERSON_NAMES_F` on `PERSON_ID`, keep `NAME_TYPE = \'GLOBAL\'`, and apply `TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date` to both.'],
-        answer: `SELECT papf.person_number, ppnf.display_name
-FROM   per_all_people_f papf, per_person_names_f ppnf
-WHERE  papf.person_id = ppnf.person_id
-AND    ppnf.name_type = 'GLOBAL'
-AND    TRUNC(SYSDATE) BETWEEN papf.effective_start_date AND papf.effective_end_date
-AND    TRUNC(SYSDATE) BETWEEN ppnf.effective_start_date AND ppnf.effective_end_date`,
-        traps: [`SELECT papf.person_number, ppnf.display_name FROM per_all_people_f papf, per_person_names_f ppnf WHERE papf.person_id = ppnf.person_id`,
-          `SELECT papf.person_number, ppnf.display_name FROM per_all_people_f papf, per_person_names_f ppnf WHERE papf.person_id = ppnf.person_id AND ppnf.name_type = 'GLOBAL' AND SYSDATE BETWEEN papf.effective_start_date AND papf.effective_end_date`],
-        after: 'A long list. Being on file and being on the job are different things, and somebody at Harlan Quay was counting on nobody noticing.',
+        key: 'ghost.rows',
+        title: 'What counts as working here',
+        text: ['Calloway pushed the assignments table across the desk. “Contractors, leavers, second jobs, corrections. It’s all in there,” she said. “Four columns tell you what’s real.”',
+          'List the assignments that are real **today**: status `ACTIVE`, type `E` for employee, primary flag `Y`, and latest change `Y`. Check the dates too.'],
+        columns: ['assignment number'],
+        hints: ['It’s one table, `PER_ALL_ASSIGNMENTS_M`, with five tests joined by `AND`.',
+          'The four columns are `ASSIGNMENT_STATUS_TYPE`, `ASSIGNMENT_TYPE`, `PRIMARY_FLAG` and `EFFECTIVE_LATEST_CHANGE`.',
+          'The fifth test is the one you know: `TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`.'],
+        answer: `SELECT assignment_number
+FROM   per_all_assignments_m
+WHERE  assignment_status_type = 'ACTIVE'
+AND    assignment_type = 'E'
+AND    primary_flag = 'Y'
+AND    effective_latest_change = 'Y'
+AND    TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT assignment_number FROM per_all_assignments_m WHERE assignment_status_type = 'ACTIVE' AND TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`],
+        after: '“Learn those four by heart,” Calloway said. “Leave one out and the number still looks fine. That’s what’s wrong with it.”',
       },
       {
+        key: 'ghost.crew',
+        title: 'The day crew',
+        text: ['An assignment knows its department by number. The number means nothing until you look it up.',
+          'List the real assignments in **Cold Store Day** today. Same four tests as before, plus the department’s name from `HR_ALL_ORGANIZATION_UNITS_F_VL`.'],
+        columns: ['assignment number'],
+        hints: ['Join the two tables on `ORGANIZATION_ID`.',
+          'Keep everything from the last question, put `paam.` in front of those columns, and add `haou.name = \'Cold Store Day\'`.',
+          'Departments have start and end dates too, so date-check both tables.'],
+        answer: `SELECT paam.assignment_number
+FROM   per_all_assignments_m paam, hr_all_organization_units_f_vl haou
+WHERE  paam.organization_id = haou.organization_id
+AND    haou.name = 'Cold Store Day'
+AND    ${ACTIVE}
+AND    TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date
+AND    TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date`,
+        traps: [`SELECT paam.assignment_number FROM per_all_assignments_m paam, hr_all_organization_units_f_vl haou WHERE paam.organization_id = haou.organization_id AND haou.name = 'Cold Store Day' AND TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date`],
+        after: 'A column of numbers with an E in front. Nobody ever recognised a colleague by one of those. I needed names.',
+      },
+      {
+        key: 'ghost.2',
         title: 'Who’s really in the cold',
-        text: ['Wilhelmina Stokes manages the cold stores, and she looked at me the way people look at weather. “My day crew? I know every one of them. Check your computer against me.”',
-          'List the people who work in **Cold Store Day** today: active, employees rather than agency, main assignment only. Give their job as it’s called now.'],
+        text: ['Wilhelmina Stokes runs the cold stores, and she looked at me the way people look at weather. “My day crew? I know every one of them. Check your computer against me.”',
+          'Take your last query and put names to it. List the people who work in **Cold Store Day** today, with their job as it’s called now. It’s the same idea three more times: join a table, then check its dates.'],
         columns: ['person number', 'display name', 'job name'],
-        hints: ['Four things make a real, current employee row in `PER_ALL_ASSIGNMENTS_M`: status, type, primary flag and latest change. Then the dates.',
+        hints: ['You need five tables. People, names and assignments join on `PERSON_ID`, departments on `ORGANIZATION_ID`, and jobs on `JOB_ID`.',
           'Departments and jobs are date-effective too. One of those jobs used to have another name.',
           'Filter with `ASSIGNMENT_STATUS_TYPE = \'ACTIVE\'`, `ASSIGNMENT_TYPE = \'E\'`, `PRIMARY_FLAG = \'Y\'` and `EFFECTIVE_LATEST_CHANGE = \'Y\'`, then date-check all five tables.'],
         answer: `SELECT papf.person_number, ppnf.display_name, pjf.name
@@ -69,11 +253,68 @@ AND    TRUNC(SYSDATE) BETWEEN pjf.effective_start_date AND pjf.effective_end_dat
         after: 'Stokes ran a finger down the list and nodded at every name. “Now ask me who isn’t on it,” she said. “Somebody who used to be. The bank still sends me their payslips.”',
       },
       {
-        title: 'Paid for nothing',
+        key: 'ghost.bank',
+        title: 'The bank’s own list',
         text: ['The bank keeps its own list: `XX_PAYROLL_REGISTER`. It isn’t a Fusion table. It’s just the truth about where the money went.',
+          'Show everyone who was paid on the pay date in `:P_PAY_DATE`, and how much.'],
+        columns: ['person number', 'net pay'],
+        hints: ['One table and one test.', 'The column to test is `PAY_DATE`. Use the parameter where you’d normally put a value.', '`WHERE pay_date = :P_PAY_DATE`, with no quotes.'],
+        answer: `SELECT person_number, net_pay
+FROM   xx_payroll_register
+WHERE  pay_date = :P_PAY_DATE`,
+        traps: [`SELECT person_number, net_pay FROM xx_payroll_register`],
+        after: 'Eighty-three payslips in one night. Money moves quietly when nobody’s listening.',
+      },
+      {
+        key: 'ghost.count',
+        title: 'Adding it up',
+        text: ['One month tells you a wage. Four months tell you a habit.',
+          'For **each person** in the register, count their payslips and add up their net pay. Use every pay date this time.'],
+        columns: ['person number', 'number of payslips', 'total net pay'],
+        hints: ['One row for each person means `GROUP BY person_number`.', 'Count with `COUNT(*)` and add up with `SUM(net_pay)`.', 'Show `person_number`, `COUNT(*)` and `SUM(net_pay)`, from the register, grouped by `person_number`.'],
+        answer: `SELECT person_number, COUNT(*), SUM(net_pay)
+FROM   xx_payroll_register
+GROUP  BY person_number`,
+        traps: [`SELECT person_number, 1, net_pay FROM xx_payroll_register`],
+        after: 'Regular as the tide, all of them. That’s the trouble with a good fraud. It never misses a payday.',
+      },
+      {
+        key: 'ghost.shared',
+        title: 'Sharing an account',
+        text: ['Every payslip has a bank reference, which is the account the money landed in. Most accounts belong to one person.',
+          'Find the bank references used by **more than one person**, and say how many people use each.'],
+        columns: ['bank reference', 'number of people'],
+        hints: ['Group by `BANK_REF` this time.', 'Everybody appears once a month, so count different people: `COUNT(DISTINCT person_number)`.', 'To keep only the shared ones, add `HAVING COUNT(DISTINCT person_number) > 1`.'],
+        answer: `SELECT bank_ref, COUNT(DISTINCT person_number)
+FROM   xx_payroll_register
+GROUP  BY bank_ref
+HAVING COUNT(DISTINCT person_number) > 1`,
+        traps: [`SELECT bank_ref, COUNT(*) FROM xx_payroll_register GROUP BY bank_ref HAVING COUNT(*) > 1`],
+        after: 'Two people sharing an account is a marriage. Four is a business. I wrote both references down and kept my mouth shut.',
+      },
+      {
+        key: 'ghost.missing',
+        title: 'The ones who aren’t there',
+        text: ['Before you go after people who shouldn’t be paid, practise on people who aren’t.',
+          'List everyone on file today who has **no payslip at all** in the register.'],
+        columns: ['person number'],
+        hints: ['You’re looking for something that isn’t there. `NOT EXISTS` was made for that.', 'The outer query is `PER_ALL_PEOPLE_F` with a date check. The inner one looks in `XX_PAYROLL_REGISTER` for the same `PERSON_NUMBER`.', 'Inside the brackets: `SELECT 1 FROM xx_payroll_register reg WHERE reg.person_number = papf.person_number`.'],
+        answer: `SELECT papf.person_number
+FROM   per_all_people_f papf
+WHERE  TRUNC(SYSDATE) BETWEEN papf.effective_start_date AND papf.effective_end_date
+AND    NOT EXISTS (SELECT 1
+                   FROM   xx_payroll_register reg
+                   WHERE  reg.person_number = papf.person_number)`,
+        traps: [`SELECT papf.person_number FROM per_all_people_f papf WHERE TRUNC(SYSDATE) BETWEEN papf.effective_start_date AND papf.effective_end_date`],
+        after: 'Agency hands, who send an invoice, and people who left long ago. Nothing wrong with any of them. Now turn the question round.',
+      },
+      {
+        key: 'ghost.3',
+        title: 'Paid for nothing',
+        text: ['On file and unpaid is ordinary. Paid and not working is something else.',
           'For the pay date in `:P_PAY_DATE`, find everyone who was paid but had **no active employee assignment on that date**.'],
         columns: ['person number', 'net pay', 'bank reference'],
-        hints: ['You’re looking for something that isn’t there. `NOT EXISTS` was made for that.',
+        hints: ['It’s the last question the other way round: start from the register, and use `NOT EXISTS` to look for an assignment.',
           'The register only knows person numbers, so the subquery has to go through `PER_ALL_PEOPLE_F` to reach assignments.',
           'Check the assignment’s dates against the pay date, not `SYSDATE`. Leavers keep an `INACTIVE` row, so status matters too.'],
         answer: `SELECT reg.person_number, reg.net_pay, reg.bank_ref
@@ -93,6 +334,7 @@ AND    NOT EXISTS (SELECT 1
         after: 'More names than I wanted. Two were only suspended, still on the books and still owed. Some had left in October and were owed a last payslip. That’s not a crime, that’s arithmetic. The others I didn’t like at all.',
       },
       {
+        key: 'ghost.4',
         title: 'The long dead',
         text: ['An honest final payslip turns up within a few weeks. I gave it 45 days, which is generous. Watch out for the ones who left and came back: they’ve got an old termination date and a clear conscience.',
           'Find people whose **latest** period of service has ended, and who were still being paid **more than 45 days** after it did. Count those late payslips and add them up.'],
@@ -116,6 +358,7 @@ GROUP  BY papf.person_number, ppos.actual_termination_date`,
         after: 'Three of them. Gone since the spring and drawing wages into the autumn. Ghosts don’t spend money, though. Somebody living does that for them.',
       },
       {
+        key: 'ghost.5',
         title: 'Follow the money',
         text: ['Three ghosts, one bank reference. I’d have been disappointed if it had been two.',
           'Find the **current active employee** whose own pay goes to the same bank reference as the ghosts’. A couple at Harlan Quay share a joint account, so sharing one isn’t enough: it has to be shared with a ghost. Don’t type the reference in. Make the query find it.'],
@@ -532,7 +775,7 @@ AND    :P_RUN_DATE BETWEEN now.effective_start_date AND now.effective_end_date`,
   },
 ];
 // Easiest first.
-const order = ['ghost', 'report', 'chain'];
+const order = ['locker', 'ghost', 'report', 'chain'];
 CASES.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 
 // The OTBI panel shows what a correct count gives, worked out live from the same data.

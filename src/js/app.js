@@ -67,36 +67,64 @@ function highlight(sql) {
     com ? `<i>${esc(m)}</i>` : str ? `<b class="s">${esc(m)}</b>` : bind ? `<b class="p">${esc(m)}</b>` : word && KEYWORDS.has(word.toUpperCase()) ? `<b>${m}</b>` : esc(m));
 }
 
+/* ---------- scenes ---------- */
+
+const RAINY = new Set(['street', 'docks']);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let rainTimer;
+const rainOn = () => !still.matches && localStorageGet('rain') !== 'off';
+function localStorageGet(k) { try { return localStorage.getItem(`the-big-select-${k}`); } catch { return null; } }
+
+const scene = (name, inner = '') => `<div class="scene" data-scene="${name}" style="background-image:url(art/${name}.png)">${RAINY.has(name) ? '<canvas aria-hidden="true"></canvas>' : ''}${inner}</div>`;
+
+// Rain falls on the same pixel grid as the art: 384 pixels across, a dozen frames a second.
+function rain() {
+  clearInterval(rainTimer);
+  const canvas = $('.scene canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const box = canvas.parentElement;
+  const size = () => { const scale = Math.ceil(box.clientWidth / 384); canvas.width = Math.ceil(box.clientWidth / scale); canvas.height = Math.ceil(box.clientHeight / scale); canvas.style.width = `${canvas.width * scale}px`; };
+  size();
+  if (!rainOn()) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
+  const drops = Array.from({ length: 90 }, (_, i) => ({ x: Math.random() * 420, y: Math.random() * 260, near: i % 3 === 0 }));
+  rainTimer = setInterval(() => {
+    if (document.hidden) return;
+    if (Math.abs(canvas.clientWidth - box.clientWidth) > 8) size();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const d of drops) {
+      d.y += d.near ? 15 : 10; d.x -= d.near ? 3 : 2;
+      if (d.y > canvas.height) { d.y = -10; d.x = Math.random() * (canvas.width + 40); }
+      ctx.fillStyle = d.near ? '#86a6b2' : '#385475';
+      for (let i = 0; i < (d.near ? 3 : 2); i++) ctx.fillRect(Math.round(d.x - i), Math.round(d.y + i * 3), 1, 3);
+    }
+  }, 83);
+}
+
+const says = (who, name, text) => `<div class="says"><img src="art/${who}.png" width="64" height="64" alt=""><div>${name ? `<p class="who">${esc(name)}</p>` : ''}${paras(text)}</div></div>`;
+const next = (c) => { const i = c.questions.findIndex((_, n) => !store.get('solved', key(c, n))); return i < 0 ? 0 : i; };
+
 /* ---------- front page ---------- */
 
 function home() {
   document.title = 'The Big Select';
-  const any = CASES.some((c) => solved(c));
   app.innerHTML = `
-  <header class="cover">
-    <h1><span>The Big</span> <span>Select</span></h1>
-    <p class="tag">Port Verity. Rain. Somebody is lying to the database, and the only way to find out who is to ask it properly, in Oracle SQL.</p>
-  </header>
+  <header class="cover">${scene('street', '<h1><span>The Big</span> <span>Select</span></h1>')}</header>
   <main class="home">
-    <h2>Open cases</h2>
+    <p class="tag">Port Verity. Rain. Somebody is lying to the database. Ask it the right questions in Oracle SQL and find out who.</p>
+    <h2>Pick a case</h2>
     <ol class="cases">${CASES.map((c) => `
-      <li><a href="#/${c.id}">
-        <span class="depth">${c.depth}</span>
+      <li><a class="box" href="#/${c.id}">
+        <img src="art/${c.scene}.png" width="384" height="216" alt="">
         <span class="name">${esc(c.title)}</span>
-        <span class="teaches">${esc(c.teaches)}</span>
-        <span class="progress">${closed(c) ? 'Closed' : solved(c) ? `${solved(c)} of ${c.questions.length} answered` : `${c.questions.length} questions`}</span>
+        <span>${esc(c.teaches)}</span>
+        <span class="progress">${c.depth}. ${closed(c) ? 'Case closed' : solved(c) ? `${solved(c)} of ${c.questions.length} answered` : `${c.questions.length} questions`}</span>
       </a></li>`).join('')}</ol>
-    <section class="about">
-      <div><h2>How it works</h2>
-      <p>Each case gives you a story, some Oracle Fusion HCM tables and a run of questions. Write a query, look at what comes back, and hand it in when you believe it. Answers are marked on results, never on wording, and then tried on a second set of books you can’t see.</p></div>
-      <div><h2>What’s real</h2>
-      <p>The table and column names are Oracle’s, cut down to what the cases need. The people, the firm and the crimes are invented. The database runs in your browser and imitates Oracle. If you use something it can’t imitate, it says so and doesn’t mark you wrong.</p></div>
-    </section>
-    <section class="files"><h2>Your progress</h2>
-      <p>It’s kept in this browser only. Save it to a file to move it or keep it safe.</p>
-      <p><button id="save" ${any ? '' : 'disabled'}>Save to a file</button> <label class="button">Load from a file<input id="load" type="file" accept=".json,application/json"></label></p>
+    <footer>
+      <p>The tables are Oracle Fusion HCM’s. The people, the firm and the crimes are invented. Your progress stays in this browser.</p>
+      <p><button id="save">Save progress</button> <label class="button">Load progress<input id="load" type="file" accept=".json,application/json"></label> ${still.matches ? '' : `<button id="rain" aria-pressed="${rainOn()}">Rain: ${rainOn() ? 'on' : 'off'}</button>`}</p>
       <p id="file-msg" role="status"></p>
-    </section>
+    </footer>
   </main>`;
   $('#save').onclick = () => {
     const a = document.createElement('a');
@@ -109,50 +137,73 @@ function home() {
     if (!f) return;
     try { store.import(await f.text()); home(); $('#file-msg').textContent = 'Progress loaded.'; } catch (err) { $('#file-msg').textContent = err.message; }
   };
+  if ($('#rain')) $('#rain').onclick = (e) => {
+    try { localStorage.setItem('the-big-select-rain', rainOn() ? 'off' : 'on'); } catch { /* storage is off, so it stays as it is */ }
+    e.target.textContent = `Rain: ${rainOn() ? 'on' : 'off'}`; e.target.setAttribute('aria-pressed', rainOn()); rain();
+  };
+  rain();
 }
 
-/* ---------- a case ---------- */
+/* ---------- the opening of a case ---------- */
+
+function intro(c) {
+  document.title = `${c.title}: The Big Select`;
+  app.innerHTML = `
+  <main class="intro">
+    ${scene(c.scene)}
+    <div class="box talk">
+      <h1>${esc(c.title)}</h1>
+      ${says(c.client, c.clientName, c.brief)}
+      <p class="go"><a class="button main" href="#/${c.id}/${next(c) + 1}">${solved(c) ? 'Back to work' : 'Take the case'}</a> <a class="button" href="#/">Not tonight</a></p>
+    </div>
+  </main>`;
+  rain();
+}
+
+/* ---------- a question ---------- */
 
 function casePage(c, qi) {
+  clearInterval(rainTimer);
   const q = c.questions[qi];
   const k = key(c, qi);
-  const done = store.get('solved', k);
-  document.title = `${c.title}: The Big Select`;
+  const last = qi === c.questions.length - 1;
+  document.title = `${q.title}: ${c.title}`;
   const params = { main: {}, alt: {} };
   for (const p of c.params) for (const d of ['main', 'alt']) params[d][p.name] = { type: p.type, value: p.values[d] };
+  const used = c.params.filter((p) => q.answer.includes(`:${p.name}`));
 
   app.innerHTML = `
-  <header class="bar"><a class="home-link" href="#/">The Big Select</a>
-    <h1>${esc(c.title)}</h1>
-    <nav aria-label="Questions">${c.questions.map((x, i) => `<a href="#/${c.id}/${i + 1}" class="${store.get('solved', key(c, i)) ? 'done' : ''}" ${i === qi ? 'aria-current="page"' : ''} aria-label="Question ${i + 1}: ${esc(x.title)}${store.get('solved', key(c, i)) ? ', answered' : ''}">${i + 1}</a>`).join('')}</nav>
+  <header class="bar">
+    <p><a href="#/">Cases</a> <a href="#/${c.id}">${esc(c.title)}</a></p>
+    <nav aria-label="Questions">${c.questions.map((x, i) => { const d = store.get('solved', key(c, i)); return `<a href="#/${c.id}/${i + 1}" class="${d ? 'done' : ''}" ${i === qi ? 'aria-current="page"' : ''} aria-label="Question ${i + 1}: ${esc(x.title)}${d ? ', answered' : ''}">${i + 1}</a>`; }).join('')}</nav>
   </header>
   <main class="desk">
-    <article class="paper">
-      ${qi === 0 ? `<div class="brief">${paras(c.brief)}</div>` : `<div class="brief previous">${paras([c.questions[qi - 1].after])}</div>`}
-      <h2>${esc(q.title)}</h2>
-      ${paras(q.text)}
-      <p class="wanted"><strong>Columns, in order:</strong> ${q.columns.map(esc).join(', ')}.</p>
-      <div id="outcome"></div>
-      <details class="hints" ${store.get('hints', k) ? 'open' : ''}><summary>Hints</summary><ol id="hints"></ol><button id="hint"></button></details>
-    </article>
-    <section class="work" aria-label="SQL">
-      <div class="params"><span>Parameters</span>${c.params.map((p) => `<span class="param"><code>:${p.name}</code> = ${esc(p.type === 'date' ? showDate(p.values.main) : p.values.main)} <small>${esc(p.note)}</small></span>`).join('')}<span class="param"><code>SYSDATE</code> = 13-NOV-2026 09:30:00</span></div>
+    <section class="story">
+      <div class="box">
+        <h1>${esc(q.title)}</h1>
+        ${says('investigator', '', q.text)}
+        <p class="wanted"><strong>Show:</strong> ${q.columns.map(esc).join(', ')}.</p>
+        <details class="hints" ${store.get('hints', k) ? 'open' : ''}><summary>Stuck?</summary><ol id="hints"></ol><button id="hint"></button></details>
+      </div>
+      <div class="records">
+        ${(c.evidence || []).map((e, i) => `<details class="evidence"><summary>${esc(e.title)}</summary><p>${esc(e.note)}</p><pre class="sql" tabindex="0"><code>${highlight(e.code)}</code></pre>${e.sql ? `<div id="ev-${i}"><p>Fetching…</p></div>` : ''}</details>`).join('')}
+        <h2>Tables</h2>
+        ${Object.entries(TABLES).map(([t, d]) => `<details><summary>${t}</summary><p>${esc(d.note)} <button class="link" data-insert="${t}">Add to query</button></p><ul>${d.columns.map(([n, ty, note]) => `<li><button class="link" data-insert="${n}">${n}</button> <small>${{ n: 'number', t: 'text', d: 'date' }[ty]}</small>${note ? `<span>${esc(note)}</span>` : ''}</li>`).join('')}</ul></details>`).join('')}
+      </div>
+    </section>
+    <section class="work" aria-label="Your query">
+      <p class="facts"><span><code>SYSDATE</code> is 13-NOV-2026</span>${used.map((p) => `<span><code>:${p.name}</code> is ${esc(p.type === 'date' ? showDate(p.values.main) : p.values.main)}</span>`).join('')}</p>
       <div class="editor"><pre aria-hidden="true"><code></code></pre><textarea id="sql" aria-label="Your SQL" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" placeholder="SELECT ..."></textarea></div>
-      <div class="actions"><button id="run" data-needs-db>Run query</button><button id="submit" class="main" data-needs-db>Hand it in</button><span class="keys">Ctrl + Enter runs it</span><span id="db-state" role="status"></span></div>
+      <p class="actions"><button id="run" class="main" title="Ctrl + Enter" data-needs-db>Run</button><span id="db-state" role="status"></span></p>
       <div id="message" role="status"></div>
+      <div id="outcome"></div>
       <div id="results"></div>
     </section>
-    <aside class="side" aria-label="Records">
-      ${(c.evidence || []).map((e, i) => `<details class="evidence" ${qi === 0 ? 'open' : ''}><summary>Evidence: ${esc(e.title)}</summary><p>${esc(e.note)}</p><pre class="sql"><code>${highlight(e.code)}</code></pre>${e.sql ? `<div id="ev-${i}"><p>Fetching…</p></div>` : ''}</details>`).join('')}
-      <h2>Tables</h2>
-      <p class="tip">Choose a name to drop it into your query.</p>
-      ${Object.entries(TABLES).map(([t, d]) => `<details><summary>${t}</summary><p>${esc(d.note)} <button class="link" data-insert="${t}">Use this table</button></p><ul>${d.columns.map(([n, ty, note]) => `<li><button class="link" data-insert="${n}">${n}</button> <small>${{ n: 'number', t: 'text', d: 'date' }[ty]}</small>${note ? `<span>${esc(note)}</span>` : ''}</li>`).join('')}</ul></details>`).join('')}
-    </aside>
   </main>`;
 
   /* editor */
   const ta = $('#sql'), code = $('.editor pre code'), pre = $('.editor pre');
-  const paint = () => { code.innerHTML = highlight(ta.value) + '\n'; ta.style.height = 'auto'; ta.style.height = `${Math.max(230, Math.min(ta.scrollHeight + 4, 560))}px`; sync(); };
+  const paint = () => { code.innerHTML = highlight(ta.value) + '\n'; ta.style.height = 'auto'; ta.style.height = `${Math.max(260, Math.min(ta.scrollHeight + 4, 560))}px`; sync(); };
   const sync = () => { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; };
   ta.value = store.get('drafts', k) ?? '';
   ta.oninput = () => { store.set('drafts', k, ta.value); paint(); };
@@ -165,58 +216,52 @@ function casePage(c, qi) {
   /* hints */
   const drawHints = () => {
     const n = store.get('hints', k) ?? 0;
-    $('#hints').innerHTML = q.hints.slice(0, n).map((h) => `<li>${rich(h)}</li>`).join('');
-    const b = $('#hint');
-    const answer = n > q.hints.length;
-    b.textContent = n < q.hints.length ? (n ? 'Another hint' : 'Give me a hint') : 'Show one way to do it';
-    b.hidden = answer || (done && n >= q.hints.length);
-    if (answer && !done) $('#hints').insertAdjacentHTML('beforeend', `<li>One way to do it:<pre class="sql"><code>${highlight(q.answer)}</code></pre></li>`);
+    $('#hints').innerHTML = q.hints.slice(0, n).map((h) => `<li>${rich(h)}</li>`).join('') +
+      (n > q.hints.length ? `<li>One way to do it:<pre class="sql" tabindex="0"><code>${highlight(q.answer)}</code></pre></li>` : '');
+    $('#hint').textContent = n === 0 ? 'Give me a hint' : n < q.hints.length ? 'Another hint' : 'Show me the answer';
+    $('#hint').hidden = n > q.hints.length;
   };
   $('#hint').onclick = () => { store.set('hints', k, (store.get('hints', k) ?? 0) + 1); drawHints(); };
   drawHints();
 
-  /* outcome */
+  /* what happens when it's right */
   const outcome = (fresh) => {
     if (!store.get('solved', k)) return;
-    const last = qi === c.questions.length - 1;
-    $('#outcome').innerHTML = `<div class="solved" tabindex="-1"><p class="stamp">Answered</p>
-      ${last ? paras([q.after]) : ''}
-      <p>${last ? '' : `<a class="button main" href="#/${c.id}/${qi + 2}">Next: ${esc(c.questions[qi + 1].title)}</a>`}</p>
-      <details><summary>Compare with one way to do it</summary><pre class="sql"><code>${highlight(q.answer)}</code></pre></details>
-      ${closed(c) ? `<div class="close"><h2>Case closed</h2>${paras(c.close)}<h3>What to take back to BI Publisher</h3><ul>${c.lessons.map((l) => `<li>${rich(l)}</li>`).join('')}</ul><p><a href="#/">Back to the open cases</a></p></div>`
-    : last ? '<p>There are still questions open in this case. Pick them up from the numbers at the top.</p>' : ''}</div>`;
+    const done = closed(c);
+    $('#outcome').innerHTML = `<div class="box solved" tabindex="-1">
+      ${says('investigator', '', [q.after])}
+      ${last && done ? `<h2>Case closed</h2>${says(c.client, c.clientName, c.close)}<h3>Worth remembering in BI Publisher</h3><ul>${c.lessons.map((l) => `<li>${rich(l)}</li>`).join('')}</ul>` : ''}
+      <p class="go">${last ? (done ? '<a class="button main" href="#/">Pick another case</a>' : `<a class="button main" href="#/${c.id}/${next(c) + 1}">Finish the open questions</a>`) : `<a class="button main" href="#/${c.id}/${qi + 2}">Next question</a>`}</p>
+      <details><summary>See one way to do it</summary><pre class="sql" tabindex="0"><code>${highlight(q.answer)}</code></pre></details></div>`;
     if (fresh) $('.solved').focus();
   };
   outcome(false);
 
-  /* running */
+  /* running: one button, which shows the result and checks it at the same time */
   const here = location.hash;
-  const say = (kind, text) => { $('#message').innerHTML = text ? `<p class="${kind}">${esc(text)}</p>` : ''; };
-  async function go(action) {
+  const say = (kind, html) => { $('#message').innerHTML = html ? `<div class="${kind}">${html}</div>` : ''; };
+  async function run() {
     if (!ta.value.trim()) { say('error', 'There’s nothing written down yet.'); return; }
-    const buttons = [$('#run'), $('#submit')];
-    buttons.forEach((b) => { b.disabled = true; });
-    say('note', action === 'mark' ? 'Checking it against the books…' : 'Asking…');
+    $('#run').disabled = true;
+    say('wait', 'Asking…');
     try {
-      const r = await ask({ action, sql: ta.value, binds: params, caseId: c.id, question: qi });
+      const r = await ask({ action: 'mark', sql: ta.value, binds: params, caseId: c.id, question: qi });
       if (location.hash !== here) return;
       $('#results').innerHTML = table(r.got);
-      if (action === 'mark' && r.ok) {
+      const notes = r.got.notes.map((n) => `<p>${esc(n)}</p>`).join('');
+      if (r.ok) {
         store.set('solved', k, true);
-        say('right', 'That holds up. Both sets of books agree.');
+        say('right', `<p>That’s it. The story holds up.</p>${notes}`);
         document.querySelectorAll('.bar nav a')[qi].classList.add('done');
         outcome(true);
-      } else if (action === 'mark') say(r.hardcoded ? 'note' : 'error', r.why);
-      else say('note', r.got.notes.join(' '));
+      } else say('note', `<details ${r.hardcoded ? 'open' : ''}><summary>Not the answer yet. Why?</summary><p>${esc(r.why)}</p></details>${notes}`);
     } catch (e) {
       if (location.hash !== here) return;
       $('#results').innerHTML = '';
-      say(e.kind === 'unsupported' ? 'note' : 'error', e.message);
-    } finally { if (location.hash === here) buttons.forEach((b) => { b.disabled = dbState !== 'ready'; }); }
+      say(e.kind === 'unsupported' ? 'note' : 'error', `<p>${esc(e.message)}</p>`);
+    } finally { if (location.hash === here) $('#run').disabled = dbState !== 'ready'; }
   }
-  const run = () => go('run');
   $('#run').onclick = run;
-  $('#submit').onclick = () => go('mark');
 
   const evidence = () => (c.evidence || []).forEach(async (e, i) => {
     if (!e.sql) return;
@@ -232,12 +277,8 @@ function route() {
   const [, id, n] = location.hash.split('/');
   const c = CASES.find((x) => x.id === id);
   if (!c) home();
-  else {
-    const firstOpen = c.questions.findIndex((_, i) => !store.get('solved', key(c, i)));
-    const i = n ? Math.min(Math.max(Number(n) || 1, 1), c.questions.length) - 1 : Math.max(firstOpen, 0);
-    if (!n) { history.replaceState(null, '', `#/${c.id}/${i + 1}`); }
-    casePage(c, i);
-  }
+  else if (!n) intro(c);
+  else casePage(c, Math.min(Math.max(Number(n) || 1, 1), c.questions.length) - 1);
   scrollTo(0, 0);
 }
 startWorker();

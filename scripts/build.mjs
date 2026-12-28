@@ -9,7 +9,7 @@ const pg = at('node_modules/@electric-sql/pglite/dist/');
 for (const f of readdirSync(pg)) if (/^(index\.js|chunk-.*\.js|pglite\.(wasm|data)|initdb\.wasm)$/.test(f)) cpSync(new URL(f, pg), at(`dist/vendor/pglite/${f}`));
 cpSync(at('node_modules/@electric-sql/pglite/LICENSE'), at('dist/vendor/pglite/LICENSE'), { force: true });
 let css = '';
-for (const [family, slug, weights] of [['League Gothic', 'league-gothic', ['400-normal']], ['Spectral', 'spectral', ['400-normal', '400-italic', '500-normal', '700-normal']], ['IBM Plex Mono', 'ibm-plex-mono', ['400-normal', '500-normal']]]) {
+for (const [family, slug, weights] of [['Pixelify Sans', 'pixelify-sans', ['700-normal']], ['DotGothic16', 'dotgothic16', ['400-normal']], ['VT323', 'vt323', ['400-normal']]]) {
   cpSync(at(`node_modules/@fontsource/${slug}/LICENSE`), at(`dist/vendor/fonts/${slug}-LICENSE`));
   for (const w of weights) {
     const f = `${slug}-latin-${w}.woff2`;

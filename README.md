@@ -33,6 +33,7 @@ In the repository, go to **Settings > Pages** and set **Source** to **GitHub Act
 - `src/js/translate.js` turns Oracle SQL into Postgres SQL. It refuses what it can't translate faithfully, and the game reports that as a gap in the game, not a mistake by the player.
 - `src/js/prelude.js` adds Oracle functions and operators to [PGlite](https://pglite.dev), which is Postgres compiled for the browser.
 - `src/js/data.js` builds two sets of books from fixed seeds. An answer has to be right on both, which catches hard-coding.
+- `scripts/art.mjs` draws the pixel art in `src/art/`, using one shared palette. Run `npm run art` after changing it.
 - `src/js/cases.js` holds the stories, questions, hints, model answers and "traps": plausible wrong answers that the tests make sure are refused.
 
 ## Tests

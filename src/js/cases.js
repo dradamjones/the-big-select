@@ -9,6 +9,9 @@ AND    paam.effective_latest_change = 'Y'`;
 export const CASES = [
   {
     id: 'ghost',
+    scene: 'office',
+    client: 'calloway',
+    clientName: 'Ines Calloway, People and Payroll',
     title: 'The Ghost on the Payroll',
     depth: 'Shallow water',
     teaches: 'Date-effective joins, active staff, people who come back',
@@ -158,6 +161,9 @@ AND    EXISTS (SELECT 1 FROM xx_payroll_register reg, ghost_accounts g
   },
   {
     id: 'chain',
+    scene: 'docks',
+    client: 'marsh',
+    clientName: 'Odile Marsh, Internal Audit',
     title: 'Chain of Command',
     depth: 'Deep water',
     teaches: 'CONNECT BY, organisation trees, tree versions, reporting lines',
@@ -355,6 +361,9 @@ AND    NOT EXISTS (SELECT 1 FROM chief c WHERE c.person_id = paam.person_id)`,
   },
   {
     id: 'report',
+    scene: 'finance',
+    client: 'bellamy',
+    clientName: 'Osric Bellamy, Finance',
     title: 'The Report That Lied',
     depth: 'Rising tide',
     teaches: 'Reconciling OTBI with BI Publisher, duplicate causes, backdated changes',

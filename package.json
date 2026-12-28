@@ -1,0 +1,23 @@
+{
+  "name": "the-big-select",
+  "version": "0.1.0",
+  "description": "A hard-boiled detective game for learning Oracle BI Publisher SQL",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && node scripts/serve.mjs",
+    "test": "node --test \"test/*.test.js\"",
+    "test:play": "node test/play.mjs",
+    "test:oracle": "node scripts/oracle-check.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@fontsource/ibm-plex-mono": "6.0.1",
+    "@fontsource/league-gothic": "6.0.1",
+    "@fontsource/spectral": "6.0.1"
+  },
+  "devDependencies": {
+    "oracledb": "26.2.0"
+  }
+}

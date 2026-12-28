@@ -25,3 +25,9 @@ for (const c of CASES) {
     }));
   });
 }
+
+test('progress keys are unique, and the ones already saved still work', () => {
+  const keys = CASES.flatMap((c) => c.questions.map((q, i) => q.key ?? `${c.id}.${i + 1}`));
+  assert.equal(new Set(keys).size, keys.length);
+  for (const [id, n] of [['ghost', 5], ['report', 6], ['chain', 6], ['locker', 10]]) for (let i = 1; i <= n; i++) assert.ok(keys.includes(`${id}.${i}`), `${id}.${i}`);
+});

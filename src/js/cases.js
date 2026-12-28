@@ -399,7 +399,7 @@ AND    EXISTS (SELECT 1 FROM xx_payroll_register reg, ghost_accounts g
       'Calloway read the file twice and put it in a drawer that locks. “How many more of these are there?”, she said. I told her I’d been hired for one. She looked at the rain. “You’re hired for two,” she said.'],
     lessons: ['**Date-check every `_F` and `_M` table**, not just the first. One missed table doubles rows without an error.',
       '**Active staff takes four filters and a date**: status, type, primary flag, latest change. Decide each one on purpose.',
-      '**The as-at date is a choice.** Q3 used the pay date, because “today” would have asked a different question.',
+      '**The as-at date is a choice.** “Paid for nothing” used the pay date, because “today” would have asked a different question.',
       '**People come back.** Pick the latest period of service before trusting a termination date.'],
   },
   {
@@ -420,13 +420,81 @@ AND    EXISTS (SELECT 1 FROM xx_payroll_register reg, ghost_accounts g
     params: [{ name: 'P_PERSON_NUMBER', type: 'text', values: { main: witness('main'), alt: witness('alt') }, note: 'A cold store hand who saw no fish' }],
     questions: [
       {
+        key: 'chain.version',
+        title: 'Two maps',
+        text: ['Every firm has a chart of who sits under what. Harlan Quay has two: the live one, and a reorganisation somebody drew up over a long lunch and never got approved. Only one is true.',
+          '`FND_TREE_VERSION_VL` lists them. Show the version ID and name of the one whose status is **ACTIVE**.'],
+        columns: ['tree version ID', 'tree version name'],
+        hints: ['It’s one table and one test.',
+          'The column to test is `STATUS`.',
+          'End with `WHERE status = \'ACTIVE\'`.'],
+        answer: `SELECT tree_version_id, tree_version_name
+FROM   fnd_tree_version_vl
+WHERE  status = 'ACTIVE'`,
+        traps: [`SELECT tree_version_id, tree_version_name FROM fnd_tree_version_vl`],
+        after: 'The other one was marked as a draft. Nobody had thrown it away, though. People keep the maps they wish were true.',
+      },
+      {
+        key: 'chain.nodes',
+        title: 'Boxes and lines',
+        text: ['The chart itself is in `PER_ORG_TREE_NODE`. Each row is one box: its own number, and the number of the box above it.',
+          'Show each box’s number and its parent’s number, for the **active** version only. Don’t type the version ID in. Join to the versions table and let the status choose.'],
+        columns: ['box number (PK1_START_VALUE)', 'parent number (PARENT_PK1_VALUE)'],
+        hints: ['The two tables join on `TREE_VERSION_ID`.',
+          'The other test is `ftv.status = \'ACTIVE\'`.',
+          'Show `node.pk1_start_value` and `node.parent_pk1_value`.'],
+        answer: `SELECT node.pk1_start_value, node.parent_pk1_value
+FROM   fnd_tree_version_vl ftv, per_org_tree_node node
+WHERE  node.tree_version_id = ftv.tree_version_id
+AND    ftv.status = 'ACTIVE'`,
+        traps: [`SELECT node.pk1_start_value, node.parent_pk1_value FROM fnd_tree_version_vl ftv, per_org_tree_node node WHERE ftv.status = 'ACTIVE'`],
+        after: 'Eighteen boxes. One of them, number 100, had nothing above it but weather.',
+      },
+      {
+        key: 'chain.names',
+        title: 'Names on the boxes',
+        text: ['Those box numbers are department numbers, but there’s a catch. The chart stores them as **text**, and the departments table stores them as **numbers**. They won’t shake hands until you convert one.',
+          'Show each box’s department **name** and its parent’s number, for the active version, using the names in force today.'],
+        columns: ['organisation name', 'parent number'],
+        hints: ['Add `HR_ALL_ORGANIZATION_UNITS_F_VL` to your last query.',
+          'Turn its number into text to match the chart: `TO_CHAR(haou.organization_id) = node.pk1_start_value`.',
+          'Departments have dates, so check them against `TRUNC(SYSDATE)`.'],
+        answer: `SELECT haou.name, node.parent_pk1_value
+FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
+WHERE  node.tree_version_id = ftv.tree_version_id
+AND    ftv.status = 'ACTIVE'
+AND    TO_CHAR(haou.organization_id) = node.pk1_start_value
+AND    TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date`,
+        traps: [`SELECT haou.name, node.parent_pk1_value FROM fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou WHERE node.tree_version_id = ftv.tree_version_id AND ftv.status = 'ACTIVE' AND TO_CHAR(haou.organization_id) = node.pk1_start_value`],
+        after: 'Half of it read like English now. The parents were still just numbers.',
+      },
+      {
+        key: 'chain.outer',
+        title: 'Don’t lose the top',
+        text: ['Now name the parent instead. The box at the top hasn’t got one, and an ordinary join drops any row it can’t match. You’d lose the one box everybody else answers to.',
+          'For the active version, show each box’s number and its **parent’s name**. Keep the top box, with an empty parent.'],
+        columns: ['box number (PK1_START_VALUE)', 'parent name'],
+        hints: ['Join the departments table to `PARENT_PK1_VALUE` this time.',
+          'Put `(+)` after the department’s column, on the side that might have no match: `TO_CHAR(haou.organization_id(+)) = node.parent_pk1_value`.',
+          'The date check needs it too, on both columns: `TRUNC(SYSDATE) BETWEEN haou.effective_start_date(+) AND haou.effective_end_date(+)`.'],
+        answer: `SELECT node.pk1_start_value, haou.name
+FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
+WHERE  node.tree_version_id = ftv.tree_version_id
+AND    ftv.status = 'ACTIVE'
+AND    TO_CHAR(haou.organization_id(+)) = node.parent_pk1_value
+AND    TRUNC(SYSDATE) BETWEEN haou.effective_start_date(+) AND haou.effective_end_date(+)`,
+        traps: [`SELECT node.pk1_start_value, haou.name FROM fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou WHERE node.tree_version_id = ftv.tree_version_id AND ftv.status = 'ACTIVE' AND TO_CHAR(haou.organization_id(+)) = node.parent_pk1_value AND TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date`],
+        after: 'Eighteen still, and the top one still there. Miss a single `(+)` and it slips out without a sound.',
+      },
+      {
+        key: 'chain.1',
         title: 'The right map',
-        text: ['Every firm has a chart of who sits under what. Harlan Quay has two: the live one, and a reorganisation somebody drew up over a long lunch and never got approved. They’re both in the tree table, and only one is true.',
+        text: ['Now put the two halves together, so that a person could read it.',
           'From the **active** tree version, list every organisation with its parent’s name. The one at the top has no parent. It still belongs on the list.'],
         columns: ['organisation name', 'parent name'],
-        hints: ['`FND_TREE_VERSION_VL` tells you which `TREE_VERSION_ID` is `ACTIVE`.',
-          'You need the organisations table twice, once for the child and once for the parent. `PK1_START_VALUE` is text and `ORGANIZATION_ID` is a number, so convert one: `TO_CHAR(haou.organization_id)`.',
-          'Outer join the parent. If you use `(+)`, it goes on **every** condition that touches the parent table, including its date check.'],
+        hints: ['You’ve written both halves already. One query named the box and the other named its parent.',
+          'You need the departments table twice, so give each copy its own alias, such as `child` and `parent`.',
+          'The child is an ordinary join. The parent has `(+)` on **every** condition that touches it, including its date check.'],
         answer: `SELECT child.name, parent.name AS parent_name
 FROM   fnd_tree_version_vl ftv, per_org_tree_node node,
        hr_all_organization_units_f_vl child, hr_all_organization_units_f_vl parent
@@ -440,13 +508,36 @@ AND    TRUNC(SYSDATE) BETWEEN parent.effective_start_date(+) AND parent.effectiv
         after: 'Eighteen boxes and one of them on top. In the draft, Customer Claims sat under Operations. In the live one it answers to Commercial. Somebody had wanted to move it. I wrote that down.',
       },
       {
-        title: 'How far down',
+        key: 'chain.walk',
+        title: 'One step at a time',
         text: ['I took the stairs instead of the lift. You learn more about a building that way.',
-          'Walk the active tree from the top with `CONNECT BY`. Give each organisation’s name and how far down it is, counting the top as 1.'],
+          'Put your list of boxes and parents in a `WITH` clause. Then walk it from the top with `CONNECT BY`, and show each box’s number and how far down it is. The top counts as 1.'],
+        columns: ['box number', 'level'],
+        hints: ['Inside the `WITH`, use your query from “Boxes and lines”. Name its two columns `org_id` and `parent_id` with `AS`.',
+          'The walk starts at the top, where there’s no parent: `START WITH parent_id IS NULL`.',
+          'Each step goes from a box to the ones below it: `CONNECT BY PRIOR org_id = parent_id`. Show `org_id` and `LEVEL`.'],
+        answer: `WITH boxes AS (
+  SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id
+  FROM   fnd_tree_version_vl ftv, per_org_tree_node node
+  WHERE  node.tree_version_id = ftv.tree_version_id
+  AND    ftv.status = 'ACTIVE'
+)
+SELECT org_id, LEVEL
+FROM   boxes
+START  WITH parent_id IS NULL
+CONNECT BY PRIOR org_id = parent_id`,
+        traps: [`SELECT pk1_start_value, LEVEL FROM per_org_tree_node START WITH parent_pk1_value IS NULL CONNECT BY PRIOR pk1_start_value = parent_pk1_value`],
+        after: 'Up one flight, along, down another. Every box once, and none of them from the wrong map.',
+      },
+      {
+        key: 'chain.2',
+        title: 'How far down',
+        text: ['“Names,” said Marsh, without looking up.',
+          'Same walk as the last one, but show each organisation’s **name** and how far down it is.'],
         columns: ['organisation name', 'level'],
-        hints: ['The walk goes `START WITH` the node whose parent is null, `CONNECT BY PRIOR` child = parent.',
-          'Here’s the catch: `CONNECT BY` runs **before** the plain `WHERE` filters. If you only filter the version in `WHERE`, you’ve already climbed both trees at once.',
-          'Pick the version and join the names in an inline view or a `WITH` clause, then run `CONNECT BY` over that clean set.'],
+        hints: ['Only the `WITH` changes. Join the departments table in there and hand over `haou.name` as well.',
+          'Here’s the catch: `CONNECT BY` runs **before** the plain `WHERE` filters. Do the joining and filtering inside the `WITH`, so the walk only sees clean rows.',
+          'Inside, add `TO_CHAR(haou.organization_id) = node.pk1_start_value` and the date check. Outside, show `name` and `LEVEL`.'],
         answer: `WITH orgs AS (
   SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id, haou.name
   FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
@@ -463,13 +554,46 @@ CONNECT BY PRIOR org_id = parent_id`,
         after: 'Four floors deep. The people who load the ships are at the bottom, which will surprise nobody who’s ever loaded a ship.',
       },
       {
+        key: 'chain.leaf',
+        title: 'The ground floor',
+        text: ['Some boxes have other boxes under them. Some just have people.',
+          'Walk the active tree from the top again, and list only the organisations with **nothing beneath them**.'],
+        columns: ['organisation name'],
+        hints: ['Keep the whole of your last query and add one test.',
+          '`CONNECT_BY_ISLEAF` is 1 when a row has nothing below it.',
+          '`WHERE CONNECT_BY_ISLEAF = 1` goes after `FROM orgs` and before `START WITH`.'],
+        answer: `WITH orgs AS (
+  SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id, haou.name
+  FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
+  WHERE  ftv.status = 'ACTIVE'
+  AND    node.tree_version_id = ftv.tree_version_id
+  AND    TO_CHAR(haou.organization_id) = node.pk1_start_value
+  AND    TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date
+)
+SELECT name
+FROM   orgs
+WHERE  CONNECT_BY_ISLEAF = 1
+START  WITH parent_id IS NULL
+CONNECT BY PRIOR org_id = parent_id`,
+        traps: [`WITH orgs AS (
+  SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id, haou.name
+  FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
+  WHERE  ftv.status = 'ACTIVE'
+  AND    node.tree_version_id = ftv.tree_version_id
+  AND    TO_CHAR(haou.organization_id) = node.pk1_start_value
+  AND    TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date
+) SELECT name FROM orgs START WITH parent_id IS NULL CONNECT BY PRIOR org_id = parent_id`],
+        after: 'That’s where the work gets done. Everything above it is ceiling.',
+      },
+      {
+        key: 'chain.3',
         title: 'The full address',
         text: ['Marsh wanted it in a form she could staple to something: the whole route down, one line each.',
           'Within the active tree, start at **Operations** and give the path to each organisation that has **nothing beneath it**. Put a space, a slash and a space before every name, the first one too, like ` / Operations / Haulage`.'],
         columns: ['organisation name', 'path from Operations'],
         hints: ['`SYS_CONNECT_BY_PATH(name, \' / \')` builds the route. It puts the separator at the front by itself.',
           '`CONNECT_BY_ISLEAF` is 1 when a row has no children.',
-          'This is Q2 with `START WITH name = \'Operations\'` and `WHERE CONNECT_BY_ISLEAF = 1`.'],
+          'It’s your last query with `START WITH name = \'Operations\'` and the path as a second column.'],
         answer: `WITH orgs AS (
   SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id, haou.name
   FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
@@ -487,13 +611,45 @@ CONNECT BY PRIOR org_id = parent_id`,
         after: 'She stapled it to the invoices. It was a good, square staple.',
       },
       {
+        key: 'chain.root',
+        title: 'Who belongs to whom',
+        text: ['Crane, the chief executive, talks about divisions. A division is a box directly under the top, with everything below it.',
+          'For every organisation in the active tree except the top one, show its name and the name of the **division** it belongs to. A division belongs to itself.'],
+        columns: ['organisation name', 'division name'],
+        hints: ['Start the walk at the divisions, not at the top. Then each organisation’s starting point is its division.',
+          '`CONNECT_BY_ROOT name` gives the name from the row the walk started at.',
+          'The divisions are the boxes whose parent is the top box: `START WITH parent_id = (SELECT org_id FROM orgs WHERE parent_id IS NULL)`.'],
+        answer: `WITH orgs AS (
+  SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id, haou.name
+  FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
+  WHERE  ftv.status = 'ACTIVE'
+  AND    node.tree_version_id = ftv.tree_version_id
+  AND    TO_CHAR(haou.organization_id) = node.pk1_start_value
+  AND    TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date
+)
+SELECT name, CONNECT_BY_ROOT name
+FROM   orgs
+START  WITH parent_id = (SELECT org_id FROM orgs WHERE parent_id IS NULL)
+CONNECT BY PRIOR org_id = parent_id`,
+        traps: [`WITH orgs AS (
+  SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id, haou.name
+  FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
+  WHERE  ftv.status = 'ACTIVE'
+  AND    node.tree_version_id = ftv.tree_version_id
+  AND    TO_CHAR(haou.organization_id) = node.pk1_start_value
+  AND    TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date
+) SELECT name, CONNECT_BY_ROOT name FROM orgs START WITH parent_id IS NULL CONNECT BY PRIOR org_id = parent_id`],
+        after: 'Four divisions, and every box had found its way home to one of them.',
+      },
+      {
+        key: 'chain.4',
         title: 'Weight of numbers',
-        text: ['Crane, the chief executive, wanted to know how big each division was. He asked it the way people ask the price of something they’ve already decided to sell.',
+        text: ['Crane wanted to know how big each division was. He asked it the way people ask the price of something they’ve already decided to sell.',
           'For each organisation **directly under the top** of the active tree, count the active employees in it and everything below it, today. Main assignments only.'],
         columns: ['division name', 'headcount'],
-        hints: ['Every organisation needs to know which division it belongs to. `CONNECT_BY_ROOT name` gives the name you started from.',
-          'So start the walk at the divisions rather than at the top: the nodes whose parent is the root.',
-          'That gives a list of organisation and division. Join assignments to it on `ORGANIZATION_ID`, with the usual active-employee filters, and count by division.'],
+        hints: ['Your last answer says which division each organisation is in. Put it in a second `WITH` query called `divisions`, and show `org_id` in place of the name.',
+          'Join `PER_ALL_ASSIGNMENTS_M` to that. The IDs are text on one side again, so use `TO_CHAR(paam.organization_id) = d.org_id`.',
+          'Add the four tests for a real employee and the date check, then count different people and group by division.'],
         answer: `WITH orgs AS (
   SELECT node.pk1_start_value AS org_id, node.parent_pk1_value AS parent_id, haou.name
   FROM   fnd_tree_version_vl ftv, per_org_tree_node node, hr_all_organization_units_f_vl haou
@@ -518,13 +674,57 @@ GROUP  BY d.division`,
         after: 'Crane read the numbers and said nothing. Then he said, “And everyone in there reports to someone?” I said I’d get back to him.',
       },
       {
+        key: 'chain.line',
+        title: 'Who answers to whom',
+        text: ['Departments are boxes. Approvals go through people. `PER_ASSIGNMENT_SUPERVISORS_F` says who each worker answers to, but it has old rows in it, and project managers too.',
+          'Show every worker’s ID and their manager’s ID, as things stand **today**, for the manager type **LINE_MANAGER** only.'],
+        columns: ['person ID', 'manager ID'],
+        hints: ['It’s one table and two tests.',
+          'The first test is on `MANAGER_TYPE`.',
+          'The second is the usual date check with `TRUNC(SYSDATE)`.'],
+        answer: `SELECT person_id, manager_id
+FROM   per_assignment_supervisors_f
+WHERE  manager_type = 'LINE_MANAGER'
+AND    TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT person_id, manager_id FROM per_assignment_supervisors_f WHERE TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date`],
+        after: 'Every line was one rung of a ladder. Now I needed somewhere to stand it.',
+      },
+      {
+        key: 'chain.climb',
+        title: 'The first climb',
+        text: ['I found a cold store hand who swore there’d been no fish that week, and I asked who a report like that would go to.',
+          'Take the worker in `:P_PERSON_NUMBER` and climb the line managers to the top. Show the step and the manager’s ID. The immediate manager is step 1.'],
+        columns: ['step', 'manager ID'],
+        hints: ['Put your last query in a `WITH` clause called `line`, then climb it with `CONNECT BY`.',
+          'You’re going up, so the manager on one row is the worker on the next: `CONNECT BY PRIOR manager_id = person_id`.',
+          'You have a person number and need an ID, so look it up: `START WITH person_id = (SELECT MAX(person_id) FROM per_all_people_f WHERE person_number = :P_PERSON_NUMBER)`. Someone can have several rows there, and `MAX` makes sure you get one answer.'],
+        answer: `WITH line AS (
+  SELECT person_id, manager_id
+  FROM   per_assignment_supervisors_f
+  WHERE  manager_type = 'LINE_MANAGER'
+  AND    TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date
+)
+SELECT LEVEL, manager_id
+FROM   line
+START  WITH person_id = (SELECT MAX(person_id) FROM per_all_people_f WHERE person_number = :P_PERSON_NUMBER)
+CONNECT BY PRIOR manager_id = person_id`,
+        traps: [`WITH line AS (
+  SELECT person_id, manager_id
+  FROM   per_assignment_supervisors_f
+  WHERE  manager_type = 'LINE_MANAGER'
+  AND    TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date
+) SELECT LEVEL, manager_id FROM line WHERE person_id = (SELECT MAX(person_id) FROM per_all_people_f WHERE person_number = :P_PERSON_NUMBER) START WITH person_id = (SELECT MAX(person_id) FROM per_all_people_f WHERE person_number = :P_PERSON_NUMBER) CONNECT BY PRIOR manager_id = person_id`],
+        after: 'Four rungs. I didn’t know who any of them were yet, but they went all the way up.',
+      },
+      {
+        key: 'chain.5',
         title: 'Up the ladder',
-        text: ['Departments are boxes. Approvals go through people. I found a cold store hand who swore there’d been no fish that week, and I asked who a report like that would go to.',
-          'Take the worker in `:P_PERSON_NUMBER` and climb the **line management** chain as it stands today, right to the top. The immediate manager is step 1.'],
+        text: ['Four numbers on a page. Marsh waited for me to notice what was missing.',
+          'Same climb, but put **names** to the managers: person number and global name as they stand today. Sort it by step, with the immediate manager first.'],
         columns: ['step', 'manager’s person number', 'manager’s display name'],
-        hints: ['`PER_ASSIGNMENT_SUPERVISORS_F` has old rows and project managers in it. Clear those out in an inline view **before** you climb.',
-          'You’re going up, so the manager on one row becomes the worker on the next: `CONNECT BY PRIOR manager_id = person_id`.',
-          'Start with the row for the worker. Each row’s `MANAGER_ID` is the person you want to name, so join people and names to that.'],
+        hints: ['Put the climb in a second `WITH` query, after a comma, and call `LEVEL` something like `step`.',
+          'Then join `PER_ALL_PEOPLE_F` and `PER_PERSON_NAMES_F` to its `manager_id`, because it’s the manager you want to name.',
+          'Both tables need a date check, and names need `GLOBAL`. End with `ORDER BY c.step`.'],
         answer: `WITH line AS (
   SELECT pasf.person_id, pasf.manager_id
   FROM   per_assignment_supervisors_f pasf
@@ -549,13 +749,84 @@ ORDER  BY c.step`,
         after: 'Egan, Stokes, Dunmore, Crane. An honest ladder: every rung there, and somebody standing at the top of it. So why hadn’t the invoices found one like it?',
       },
       {
+        key: 'chain.chief',
+        title: 'The top rung',
+        text: ['Every honest ladder at Harlan Quay ends at the same person. I wanted to find them by the job, not by the name. Names change.',
+          'Find the **person ID** of the real, active employee whose job is **Chief Executive** today.'],
+        columns: ['person ID'],
+        hints: ['Join `PER_ALL_ASSIGNMENTS_M` to `PER_JOBS_F_VL` on `JOB_ID`.',
+          'Use the four tests for a real employee, and `pjf.name = \'Chief Executive\'`.',
+          'Both tables have dates, so check both.'],
+        answer: `SELECT paam.person_id
+FROM   per_all_assignments_m paam, per_jobs_f_vl pjf
+WHERE  pjf.job_id = paam.job_id
+AND    pjf.name = 'Chief Executive'
+AND    paam.assignment_status_type = 'ACTIVE'
+AND    paam.assignment_type = 'E'
+AND    paam.primary_flag = 'Y'
+AND    paam.effective_latest_change = 'Y'
+AND    TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date
+AND    TRUNC(SYSDATE) BETWEEN pjf.effective_start_date AND pjf.effective_end_date`,
+        traps: [`SELECT paam.person_id FROM per_all_assignments_m paam, per_jobs_f_vl pjf WHERE pjf.job_id = paam.job_id AND pjf.name = 'Division Head'`],
+        after: 'One row. There’s only ever room for one up there.',
+      },
+      {
+        key: 'chain.down',
+        title: 'Down from the top',
+        text: ['You can climb a ladder from the bottom, one person at a time. Or you can stand at the top and look down at everybody at once.',
+          'Start at the chief executive and walk **down** the line managers, as they stand today. Show the ID of everyone you reach. Leave out the chief executive.'],
+        columns: ['person ID'],
+        hints: ['You need two `WITH` queries: `line`, as before, and `chief`, which is your last answer.',
+          'Start with the people who answer directly to the chief: `START WITH manager_id = (SELECT person_id FROM chief)`.',
+          'You’re going down, so the worker on one row is the manager on the next: `CONNECT BY PRIOR person_id = manager_id`.'],
+        answer: `WITH line AS (
+  SELECT person_id, manager_id
+  FROM   per_assignment_supervisors_f
+  WHERE  manager_type = 'LINE_MANAGER'
+  AND    TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date
+),
+chief AS (
+  SELECT paam.person_id
+  FROM   per_all_assignments_m paam, per_jobs_f_vl pjf
+  WHERE  pjf.job_id = paam.job_id
+  AND    pjf.name = 'Chief Executive'
+  AND    paam.assignment_status_type = 'ACTIVE'
+  AND    paam.assignment_type = 'E'
+  AND    paam.primary_flag = 'Y'
+  AND    paam.effective_latest_change = 'Y'
+  AND    TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date
+  AND    TRUNC(SYSDATE) BETWEEN pjf.effective_start_date AND pjf.effective_end_date
+)
+SELECT person_id
+FROM   line
+START  WITH manager_id = (SELECT person_id FROM chief)
+CONNECT BY PRIOR person_id = manager_id`,
+        traps: [`WITH line AS (
+  SELECT person_id, manager_id
+  FROM   per_assignment_supervisors_f
+  WHERE  manager_type = 'LINE_MANAGER'
+  AND    TRUNC(SYSDATE) BETWEEN effective_start_date AND effective_end_date
+), chief AS (SELECT paam.person_id
+  FROM   per_all_assignments_m paam, per_jobs_f_vl pjf
+  WHERE  pjf.job_id = paam.job_id
+  AND    pjf.name = 'Chief Executive'
+  AND    paam.assignment_status_type = 'ACTIVE'
+  AND    paam.assignment_type = 'E'
+  AND    paam.primary_flag = 'Y'
+  AND    paam.effective_latest_change = 'Y'
+  AND    TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date
+  AND    TRUNC(SYSDATE) BETWEEN pjf.effective_start_date AND pjf.effective_end_date) SELECT person_id FROM line WHERE manager_id = (SELECT person_id FROM chief)`],
+        after: 'A lot of people. I counted them, and then I counted the staff, and the two numbers didn’t match. Somebody was working here and answering to nobody.',
+      },
+      {
+        key: 'chain.6',
         title: 'The closed circle',
-        text: ['I sat in the dark with the reporting lines and followed them one at a time. Most went up to Crane. Some went up and never arrived.',
+        text: ['So most lines led up to Crane, and some went up and never arrived. I sat in the dark and thought about where they went instead.',
           'Find every **active worker today**, employee or agency, main assignment, whose line management chain **never reaches the chief executive**. Leave out the chief executive, who answers to nobody and enjoys it.'],
         columns: ['person number', 'display name'],
-        hints: ['Turn it round. Start at the chief executive and walk **down**: everyone you meet is fine.',
-          'The chief executive is the one active employee whose job is `Chief Executive`. Use that, not a typed-in number.',
-          'Then list active workers who aren’t in the set you walked. If you climb up instead, you’ll meet ORA-01436, and it’ll be telling you something.'],
+        hints: ['Your last answer is everyone who’s fine. Put it in a third `WITH` query called `reached`.',
+          'Then list active workers with their numbers and names, and use `NOT EXISTS` to drop anyone in `reached`. Use it again to drop the chief.',
+          'Employee or agency means `paam.assignment_type IN (\'E\', \'C\')`. The other tests are the usual ones.'],
         answer: `WITH line AS (
   SELECT pasf.person_id, pasf.manager_id
   FROM   per_assignment_supervisors_f pasf
@@ -640,13 +911,64 @@ GROUP  BY haou.name`,
     ],
     questions: [
       {
+        key: 'report.rows',
+        title: 'The contractor’s rows',
+        text: ['The contractor’s query is in the evidence, under this box. It joins, it groups, it counts. Before I argue with a number I like to see what it’s made of.',
+          'Show the rows it counts, before any counting: assignments with status **ACTIVE** whose dates cover `:P_RUN_DATE`.'],
+        columns: ['person ID', 'assignment number'],
+        hints: ['It’s one table, `PER_ALL_ASSIGNMENTS_M`, and two tests.',
+          'The date test is the usual one, with `:P_RUN_DATE` where `TRUNC(SYSDATE)` would go.',
+          'End with `WHERE assignment_status_type = \'ACTIVE\' AND :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`.'],
+        answer: `SELECT person_id, assignment_number
+FROM   per_all_assignments_m
+WHERE  assignment_status_type = 'ACTIVE'
+AND    :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT person_id, assignment_number FROM per_all_assignments_m WHERE assignment_status_type = 'ACTIVE'`],
+        after: 'Ninety-seven rows. I ran a finger down the person IDs, and it stopped more than once on the same one.',
+      },
+      {
+        key: 'report.two',
+        title: 'Rows and people',
+        text: ['“A row isn’t a person,” I said. Bellamy wrote it down. It’s the sort of thing people have to hear twice.',
+          'Take those same rows and count them two ways: how many **rows** there are, and how many **different people**. The answer is a single line.'],
+        columns: ['number of rows', 'number of people'],
+        hints: ['Keep both tests from the last question. Only the `SELECT` changes.',
+          '`COUNT(*)` counts rows. `COUNT(DISTINCT ...)` counts different values.',
+          'Start with `SELECT COUNT(*), COUNT(DISTINCT person_id)`. There’s nothing to group by.'],
+        answer: `SELECT COUNT(*), COUNT(DISTINCT person_id)
+FROM   per_all_assignments_m
+WHERE  assignment_status_type = 'ACTIVE'
+AND    :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT COUNT(*), COUNT(person_id) FROM per_all_assignments_m WHERE assignment_status_type = 'ACTIVE' AND :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`],
+        after: 'Ninety-seven rows and eighty-one people. That left sixteen rows with no one new inside them.',
+      },
+      {
+        key: 'report.repeat',
+        title: 'Who’s in there twice',
+        text: ['Somebody was being counted more than once. More than one somebody.',
+          'From the same rows, find each person ID that turns up **more than once**, and how many times.'],
+        columns: ['person ID', 'number of rows'],
+        hints: ['One line for each person means `GROUP BY person_id`.',
+          'To keep only the repeats, test the count with `HAVING`.',
+          'After the two usual tests, end with `GROUP BY person_id HAVING COUNT(*) > 1`.'],
+        answer: `SELECT person_id, COUNT(*)
+FROM   per_all_assignments_m
+WHERE  assignment_status_type = 'ACTIVE'
+AND    :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date
+GROUP  BY person_id
+HAVING COUNT(*) > 1`,
+        traps: [`SELECT person_id, COUNT(*) FROM per_all_assignments_m WHERE assignment_status_type = 'ACTIVE' AND :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date GROUP BY person_id`],
+        after: 'There they were. But “person 300-and-something” means nothing to a man in Finance.',
+      },
+      {
+        key: 'report.1',
         title: 'Counted twice',
-        text: ['The contractor’s query is in the evidence. It counts assignment rows and calls them people. That’s fine until somebody has two.',
-          'Using the contractor’s rules (status `ACTIVE`, dates covering `:P_RUN_DATE`, nothing else), list everyone who gets counted **more than once**, and how many times.'],
+        text: ['“Give me numbers I can look up,” said Bellamy. Person numbers live in `PER_ALL_PEOPLE_F`.',
+          'Same question as the last one, but show the **person number** in place of the person ID.'],
         columns: ['person number', 'number of rows'],
-        hints: ['Keep the contractor’s filters exactly. You’re reproducing the mistake, not fixing it yet.',
-          'Group by person and keep the groups with `HAVING COUNT(*) > 1`.',
-          'You need `PER_ALL_PEOPLE_F` for the person number, and it’s date-effective. Forget that and you’ll add duplicates of your own.'],
+        hints: ['Take your last query and join `PER_ALL_PEOPLE_F` on `PERSON_ID`.',
+          'Show the person number and group by it too. The `HAVING` stays as it was.',
+          '`PER_ALL_PEOPLE_F` has dates as well, so check them against `:P_RUN_DATE`. Forget that and you’ll add duplicates of your own.'],
         answer: `SELECT papf.person_number, COUNT(*) AS row_count
 FROM   per_all_assignments_m paam, per_all_people_f papf
 WHERE  papf.person_id = paam.person_id
@@ -659,11 +981,29 @@ HAVING COUNT(*) > 1`,
         after: 'Not one or two, either. The night was young and the list was long.',
       },
       {
+        key: 'report.type',
+        title: 'The label in the coat',
+        text: ['When a room’s too full, you find out who was invited. Every assignment row has a type: `E` for an employee, `C` for a contingent worker, `ET` for employment terms, which is paperwork and not a person at all.',
+          'Count the contractor’s rows by **assignment type**.'],
+        columns: ['assignment type', 'number of rows'],
+        hints: ['Back to one table and the same two tests.',
+          'One line for each type means `GROUP BY assignment_type`.',
+          'Start with `SELECT assignment_type, COUNT(*)`.'],
+        answer: `SELECT assignment_type, COUNT(*)
+FROM   per_all_assignments_m
+WHERE  assignment_status_type = 'ACTIVE'
+AND    :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date
+GROUP  BY assignment_type`,
+        traps: [`SELECT assignment_type, COUNT(*) FROM per_all_assignments_m WHERE assignment_status_type = 'ACTIVE' GROUP BY assignment_type`],
+        after: 'Nine pieces of paperwork and six agency hands, all counted as staff. That explained some of it. It didn’t explain all of it.',
+      },
+      {
+        key: 'report.2',
         title: 'Sorting the crowd',
-        text: ['When a room’s too full, you find out who was invited. I went through the contractor’s rows and read the label on every coat.',
-          'Take the same rows and count them by assignment type, latest-change flag and primary flag.'],
+        text: ['Two more labels to read. One says whether a row was the last change of its day. The other says whether it’s somebody’s main job.',
+          'Count the same rows again, this time by assignment type, latest-change flag **and** primary flag together.'],
         columns: ['assignment type', 'latest change flag', 'primary flag', 'number of rows'],
-        hints: ['One table is enough here. No joins.', 'Same two filters as the contractor, then `GROUP BY` three columns.'],
+        hints: ['It’s your last query with two more columns.', 'Whatever you show without counting goes in the `GROUP BY` too.', 'End with `GROUP BY assignment_type, effective_latest_change, primary_flag`.'],
         answer: `SELECT assignment_type, effective_latest_change, primary_flag, COUNT(*) AS row_count
 FROM   per_all_assignments_m
 WHERE  assignment_status_type = 'ACTIVE'
@@ -673,12 +1013,33 @@ GROUP  BY assignment_type, effective_latest_change, primary_flag`,
         after: 'Four kinds of trouble: terms rows dressed up as people, second jobs, changes that were overwritten the same day, and agency workers nobody had asked about. Only one kind in that room belonged in the count.',
       },
       {
+        key: 'report.total',
+        title: 'One honest number',
+        text: ['Now I knew who to throw out. Start with the whole firm, and never mind departments.',
+          'How many **employees** really worked here on `:P_RUN_DATE`? Count people whose assignment is active, type `E`, primary, and the latest change of its day.'],
+        columns: ['headcount'],
+        hints: ['It’s one table and one number.',
+          'Keep the contractor’s two tests and add three more: type, primary flag and latest change.',
+          'Start with `SELECT COUNT(DISTINCT person_id)`.'],
+        answer: `SELECT COUNT(DISTINCT person_id)
+FROM   per_all_assignments_m
+WHERE  assignment_status_type = 'ACTIVE'
+AND    assignment_type = 'E'
+AND    primary_flag = 'Y'
+AND    effective_latest_change = 'Y'
+AND    :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT COUNT(DISTINCT person_id) FROM per_all_assignments_m WHERE assignment_status_type = 'ACTIVE' AND :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`],
+        after: 'One number, and I’d have put my hat on it. “By department,” said Bellamy. They always want it by department.',
+      },
+      {
+        key: 'report.3',
         title: 'An honest count',
-        text: ['Now I knew who to throw out.',
-          'Write the headcount the way it should have been written: employees only, active, main assignment, last change of the day, by department as at `:P_RUN_DATE`. It should agree with the OTBI analysis in the evidence.'],
+        text: ['So give him departments. This is the report the contractor should have written.',
+          'Show the same honest headcount for **each department**, as at `:P_RUN_DATE`. It should agree with the OTBI analysis in the evidence.'],
         columns: ['department name', 'headcount'],
-        hints: ['Take the contractor’s query and add one filter for each kind of trouble you just counted.',
-          'Three more filters: `ASSIGNMENT_TYPE = \'E\'`, `PRIMARY_FLAG = \'Y\'`, `EFFECTIVE_LATEST_CHANGE = \'Y\'`.'],
+        hints: ['Take your last query and join `HR_ALL_ORGANIZATION_UNITS_F_VL` on `ORGANIZATION_ID`.',
+          'Departments have dates too, so check them against `:P_RUN_DATE`.',
+          'Show `haou.name` and `COUNT(DISTINCT paam.person_id)`, and group by `haou.name`.'],
         answer: `SELECT haou.name, COUNT(DISTINCT paam.person_id) AS headcount
 FROM   per_all_assignments_m paam, hr_all_organization_units_f_vl haou
 WHERE  paam.organization_id = haou.organization_id
@@ -690,13 +1051,52 @@ GROUP  BY haou.name`,
         after: 'It matched OTBI to the last clerk. Bellamy almost smiled. Two numbers that agree are the closest thing Finance has to music.',
       },
       {
+        key: 'report.case',
+        title: 'Counting two ways at once',
+        text: ['Bellamy wanted both numbers side by side. You could write two queries. Or you could go through the rows once and keep two tallies.',
+          'From the contractor’s rows, count **all of them**, and also count only those of type `E`. The answer is a single line.'],
+        columns: ['all rows', 'employee rows'],
+        hints: ['Don’t put the `E` test in the `WHERE`, or you’ll lose the other rows from both counts.',
+          'A `CASE` inside a `COUNT` counts only the rows that pass its test.',
+          'The second column is `COUNT(CASE WHEN assignment_type = \'E\' THEN 1 END)`.'],
+        answer: `SELECT COUNT(*), COUNT(CASE WHEN assignment_type = 'E' THEN 1 END)
+FROM   per_all_assignments_m
+WHERE  assignment_status_type = 'ACTIVE'
+AND    :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`,
+        traps: [`SELECT COUNT(*), COUNT(assignment_type) FROM per_all_assignments_m WHERE assignment_status_type = 'ACTIVE' AND :P_RUN_DATE BETWEEN effective_start_date AND effective_end_date`],
+        after: 'Two tallies, one pass. It’s how a good barman does it.',
+      },
+      {
+        key: 'report.sides',
+        title: 'Side by side',
+        text: ['“Now do that for each department,” said Bellamy.',
+          'For **each department**, show the contractor’s count of all rows next to the honest count: type `E`, primary flag `Y` and latest change `Y`.'],
+        columns: ['department name', 'contractor’s count', 'honest count'],
+        hints: ['Join departments on `ORGANIZATION_ID` again and group by the name.',
+          'One `CASE` can hold several tests, joined with `AND`.',
+          'The honest count is `COUNT(CASE WHEN paam.assignment_type = \'E\' AND paam.primary_flag = \'Y\' AND paam.effective_latest_change = \'Y\' THEN 1 END)`.'],
+        answer: `SELECT haou.name, COUNT(*),
+       COUNT(CASE WHEN paam.assignment_type = 'E'
+                   AND paam.primary_flag = 'Y'
+                   AND paam.effective_latest_change = 'Y' THEN 1 END)
+FROM   per_all_assignments_m paam, hr_all_organization_units_f_vl haou
+WHERE  paam.organization_id = haou.organization_id
+AND    paam.assignment_status_type = 'ACTIVE'
+AND    :P_RUN_DATE BETWEEN paam.effective_start_date AND paam.effective_end_date
+AND    :P_RUN_DATE BETWEEN haou.effective_start_date AND haou.effective_end_date
+GROUP  BY haou.name`,
+        traps: [`SELECT haou.name, COUNT(*), COUNT(CASE WHEN paam.assignment_type = 'E' THEN 1 END) FROM per_all_assignments_m paam, hr_all_organization_units_f_vl haou WHERE paam.organization_id = haou.organization_id AND paam.assignment_status_type = 'ACTIVE' AND :P_RUN_DATE BETWEEN paam.effective_start_date AND paam.effective_end_date AND :P_RUN_DATE BETWEEN haou.effective_start_date AND haou.effective_end_date GROUP BY haou.name`],
+        after: 'Some lines matched and some didn’t. Bellamy’s eyes went to the ones that didn’t, the way a tongue goes to a bad tooth.',
+      },
+      {
+        key: 'report.4',
         title: 'The difference',
-        text: ['“Fine,” said Bellamy. “Now show me where the other one went wrong. Department by department. In one query, so I can read it on the way to the lift.”',
+        text: ['“Leave out the ones that agree,” said Bellamy. “And do the subtraction. I want to read it on the way to the lift.”',
           'For each department where they **differ**, show the contractor’s count, the honest count, and the gap.'],
         columns: ['department name', 'contractor’s count', 'honest count', 'difference'],
-        hints: ['You don’t need two queries. Take the contractor’s rows once and count them two ways.',
-          '`COUNT` ignores nulls, so `COUNT(CASE WHEN ... THEN 1 END)` counts only the rows that pass a test.',
-          'Work out both counts in an inline view, then subtract and filter outside it. A department could have rows and no honest heads, and it should still show up.'],
+        hints: ['Your last query already has both counts. Give each one a name with `AS`, such as `all_rows` and `headcount`.',
+          'Put that whole query in brackets after `FROM`. Then a second query around it can use those names like columns.',
+          'Outside the brackets, show `all_rows - headcount` as the gap and add `WHERE all_rows <> headcount`.'],
         answer: `SELECT name, all_rows, headcount, all_rows - headcount AS difference
 FROM  (SELECT haou.name,
               COUNT(*) AS all_rows,
@@ -714,8 +1114,24 @@ WHERE  all_rows <> headcount`,
         after: 'He read it on the way to the lift. The doors opened, and he didn’t get in. “I kept a printout of the OTBI one,” he said slowly. “From the second of November. The night shift was smaller.”',
       },
       {
+        key: 'report.late',
+        title: 'Typed in later',
+        text: ['Same report, same as-at date, run on two different days, and two different answers. The past had moved. In Fusion it can: a change typed in today can take effect last month.',
+          'Every row remembers when it was typed. Find the assignment rows **keyed after** `:P_RUN_DATE`, and who keyed them.'],
+        columns: ['assignment number', 'creation date', 'created by'],
+        hints: ['It’s one table and one test. Leave out the usual filters this time.',
+          '`CREATION_DATE` is when a row was typed in, and `CREATED_BY` is the login that did it.',
+          'End with `WHERE creation_date > :P_RUN_DATE`.'],
+        answer: `SELECT assignment_number, creation_date, created_by
+FROM   per_all_assignments_m
+WHERE  creation_date > :P_RUN_DATE`,
+        traps: [`SELECT assignment_number, creation_date, created_by FROM per_all_assignments_m WHERE effective_start_date > :P_RUN_DATE`],
+        after: 'A short list, and mostly the same login. Typing something in late is no sin if it starts late too. I needed the ones that reached backwards.',
+      },
+      {
+        key: 'report.5',
         title: 'Yesterday, revised',
-        text: ['Same report, same as-at date, run on two different days, and two different answers. The past had moved. In Fusion it can: a change keyed today can take effect last month.',
+        text: ['A row has two clocks. One says when it was typed. The other says when it’s true from. I wanted the rows where they disagreed.',
           'Find the employee assignment rows (latest change, main assignment) that **took effect on or before** `:P_RUN_DATE` but were **keyed after it**.'],
         columns: ['person number', 'effective start date', 'date keyed', 'keyed by'],
         hints: ['Two different clocks: `EFFECTIVE_START_DATE` is when it’s true from, `CREATION_DATE` is when somebody typed it.',
@@ -734,13 +1150,49 @@ AND    :P_RUN_DATE BETWEEN papf.effective_start_date AND papf.effective_end_date
         after: 'One login on every row: RKEMBLE. Rufus Kemble manages the night shift. The bonus goes by headcount.',
       },
       {
+        key: 'report.lag',
+        title: 'The row before',
+        text: ['To know where somebody was moved from, you have to look at the row before. SQL normally sees one row at a time. `LAG` lets it glance over its shoulder.',
+          'For **every** assignment row, show the department ID and the **previous** department ID for the same assignment, going by start date and then sequence.'],
+        columns: ['assignment number', 'organization ID', 'previous organization ID'],
+        hints: ['There’s no `WHERE` at all. You want every row.',
+          'It’s `LAG(organization_id) OVER ( ... )`. Inside the second pair of brackets, `PARTITION BY` keeps each assignment separate and `ORDER BY` puts its rows in order.',
+          'The third column is `LAG(organization_id) OVER (PARTITION BY assignment_id ORDER BY effective_start_date, effective_sequence)`.'],
+        answer: `SELECT assignment_number, organization_id,
+       LAG(organization_id) OVER (PARTITION BY assignment_id ORDER BY effective_start_date, effective_sequence)
+FROM   per_all_assignments_m`,
+        traps: [`SELECT assignment_number, organization_id, LAG(organization_id) OVER (PARTITION BY assignment_id ORDER BY effective_start_date DESC, effective_sequence DESC) FROM per_all_assignments_m`],
+        after: 'Most had nothing before them, because they’d never been moved. The first row in any story has no yesterday.',
+      },
+      {
+        key: 'report.moved',
+        title: 'Look first, then choose',
+        text: ['Now narrow it to the late rows. Order matters here. A `WHERE` throws rows away **before** `LAG` gets to look, and you’d be throwing away the very row it needs.',
+          'Do the `LAG` in a `WITH` clause, over every row. Then, outside it, keep only the rows **keyed after** `:P_RUN_DATE`.'],
+        columns: ['assignment number', 'previous organization ID', 'organization ID'],
+        hints: ['Put your last query inside `WITH history AS ( ... )`, and give the `LAG` column a name, such as `previous_org_id`.',
+          'The outer query can only use what the `WITH` hands over, so include `creation_date` in there.',
+          'Outside: `SELECT assignment_number, previous_org_id, organization_id FROM history WHERE creation_date > :P_RUN_DATE`.'],
+        answer: `WITH history AS (
+  SELECT assignment_number, organization_id, creation_date,
+         LAG(organization_id) OVER (PARTITION BY assignment_id ORDER BY effective_start_date, effective_sequence) AS previous_org_id
+  FROM   per_all_assignments_m
+)
+SELECT assignment_number, previous_org_id, organization_id
+FROM   history
+WHERE  creation_date > :P_RUN_DATE`,
+        traps: [`SELECT assignment_number, LAG(organization_id) OVER (PARTITION BY assignment_id ORDER BY effective_start_date, effective_sequence), organization_id FROM per_all_assignments_m WHERE creation_date > :P_RUN_DATE`],
+        after: 'The same number kept turning up in the last column: 116. I’d met that number before, on a locker.',
+      },
+      {
+        key: 'report.6',
         title: 'Where they came from',
         text: ['Kemble’s people were real. They just weren’t his. I wanted to know who he’d borrowed them from.',
-          'For each of those backdated rows, show the department **before** the change and the department after it.'],
+          'Go back to the rows that reached backwards: employee, main assignment, latest change, effective **on or before** `:P_RUN_DATE` and keyed **after** it. Show the **names** of the department before and the department after.'],
         columns: ['person number', 'previous department', 'new department'],
-        hints: ['`LAG(organization_id) OVER (PARTITION BY assignment_id ORDER BY effective_start_date, effective_sequence)` gives the value from the row before.',
-          'Work out the `LAG` in an inline view over **all** of the rows, and filter afterwards. Filter first and the previous row is gone before you can look at it.',
-          'Then join the organisations table twice, once for each ID, with a date check on both.'],
+        hints: ['Keep the `WITH` from your last answer. `SELECT paam.*` inside it hands over every column at once.',
+          'Outside it, use the same tests that found the rows that reached backwards, and join `PER_ALL_PEOPLE_F` for the person number.',
+          'Then join the departments table twice, once on the previous ID and once on the new one, with a date check on both.'],
         answer: `WITH history AS (
   SELECT paam.*,
          LAG(paam.organization_id) OVER (PARTITION BY paam.assignment_id
@@ -780,5 +1232,5 @@ CASES.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 
 // The OTBI panel shows what a correct count gives, worked out live from the same data.
 const report = CASES.find((c) => c.id === 'report');
-report.evidence[0].sql = `${report.questions[2].answer}\nORDER BY 1`;
+report.evidence[0].sql = `${report.questions.find((q) => q.key === 'report.3').answer}\nORDER BY 1`;
 report.evidence[0].columns = ['Department Name', 'Head Count'];

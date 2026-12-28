@@ -131,6 +131,9 @@ const used = (q) => {
   const ts = lex(q.answer), s = new Set(ts.filter((x) => ORDER.includes(x.t)).map((x) => x.t));
   if (ts.some((x) => x.k === 'bind')) s.add(':');
   if (new Set(ts.filter((x) => x.k === 'table').map((x) => x.t.toUpperCase())).size > 1) s.add('two tables');
+  if (/\bFROM\s*\(\s*SELECT/i.test(q.answer)) s.add('query in FROM');
+  if (/=\s*\(\s*SELECT/i.test(q.answer)) s.add('query as a value');
+  if (Object.keys(TABLES).some((t) => aliases(q.answer, t).filter(Boolean).length > 1)) s.add('table twice');
   return s;
 };
 

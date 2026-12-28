@@ -10,7 +10,7 @@ The firm, the people, the data and the crimes are all invented.
 |---|---|---|
 | The Name on the Locker | Dry land | Starts from `SELECT *`: columns, `WHERE`, `SYSDATE`, `TRUNC`, a first join |
 | The Ghost on the Payroll | Shallow water | Active staff, joins, `GROUP BY`, `NOT EXISTS`, rehires |
-| The Report That Lied | Rising tide | Reconciling OTBI with BI Publisher, duplicate causes, backdated changes |
+| The Report That Lied | Rising tide | Counting with `CASE`, `LAG`, reconciling OTBI with BI Publisher, duplicate causes, backdated changes |
 | Chain of Command | Deep water | `CONNECT BY`, organisation trees, tree versions, reporting lines |
 
 ## Run it

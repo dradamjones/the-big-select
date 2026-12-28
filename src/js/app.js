@@ -176,7 +176,7 @@ function casePage(c, qi) {
   const pal = palette(c, qi);
   const used = c.params.filter((p) => pal.binds.includes(`:${p.name}`));
   const guide = [...pal.seen].filter((t) => GUIDE[t]);
-  const TERM = { ':': ':PARAMETER', 'two tables': 'Joining two tables' };
+  const TERM = { ':': ':PARAMETER', 'two tables': 'Joining two tables', 'query in FROM': 'A query inside FROM', 'query as a value': 'A query as a value', 'table twice': 'One table, two aliases' };
   const entry = (t) => `<dt>${TERM[t] ?? esc(t)}</dt><dd>${rich(GUIDE[t][0])}${GUIDE[t][1] ? `<pre class="sql" tabindex="0"><code>${highlight(GUIDE[t][1])}</code></pre>` : ''}</dd>`;
   const fresh = guide.filter((t) => pal.fresh.includes(t));
 
@@ -192,7 +192,7 @@ function casePage(c, qi) {
   app.innerHTML = `
   <header class="bar">
     <p><a href="#/">Cases</a> <a href="#/${c.id}">${esc(c.title)}</a></p>
-    <nav aria-label="Questions">${c.questions.map((x, i) => { const d = store.get('solved', key(c, i)); return `<a href="#/${c.id}/${i + 1}" class="${d ? 'done' : ''}" ${i === qi ? 'aria-current="page"' : ''} aria-label="Question ${i + 1}: ${esc(x.title)}${d ? ', answered' : ''}">${i + 1}</a>`; }).join('')}</nav>
+    <nav aria-label="Questions" class="${c.questions.length > 11 ? 'many' : ''}">${c.questions.map((x, i) => { const d = store.get('solved', key(c, i)); return `<a href="#/${c.id}/${i + 1}" class="${d ? 'done' : ''}" ${i === qi ? 'aria-current="page"' : ''} aria-label="Question ${i + 1}: ${esc(x.title)}${d ? ', answered' : ''}">${i + 1}</a>`; }).join('')}</nav>
   </header>
   <main class="desk" data-view="brief">
     <div class="views" role="group" aria-label="Show"><button data-view="brief">Brief</button><button data-view="sql">SQL</button><button data-view="results">Results</button></div>
@@ -269,10 +269,13 @@ function casePage(c, qi) {
   /* the buttons */
   const add = (piece) => put(press(ta.value, ta.selectionStart, ta.selectionEnd, piece));
   const chosen = {};
-  const alias = (t) => { const a = aliases(ta.value, t); if (!a.length) return pal.aliased ? defaultAlias(t) : ''; return a.includes(chosen[t]) ? chosen[t] : a[0]; };
+  // Where a question needs one table twice, offer both aliases from the start
+  const twice = (t) => { const a = aliases(q.answer, t).filter(Boolean); return a.length > 1 ? a : []; };
+  const choices = (t) => [...new Set([...aliases(ta.value, t).filter(Boolean), ...twice(t)])];
+  const alias = (t) => { const a = twice(t).length ? choices(t) : aliases(ta.value, t); if (!a.length) return pal.aliased ? defaultAlias(t) : ''; return a.includes(chosen[t]) ? chosen[t] : a[0]; };
   function offer() { // a table used twice has two aliases, so ask which one the columns are for
     document.querySelectorAll('.card').forEach((el) => {
-      const t = el.dataset.table, a = aliases(ta.value, t).filter(Boolean), now = alias(t);
+      const t = el.dataset.table, a = choices(t), now = alias(t);
       $('.as', el).innerHTML = a.length > 1 ? `<div class="keys">${a.map((x) => `<button data-as="${esc(x)}" aria-pressed="${x === now}">${esc(x)}</button>`).join('')}</div>` : now ? `<p>Alias <code>${esc(now)}</code></p>` : '';
     });
   }
@@ -286,7 +289,11 @@ function casePage(c, qi) {
     } else if (b.dataset.piece) add(b.dataset.piece);
     else if (b.dataset.col) add(dot + b.dataset.col.toLowerCase());
     else if (b.dataset.star) add('*');
-    else if (b.dataset.from) add(t.toLowerCase() + (pal.aliased && !aliases(ta.value, t).length ? ` ${defaultAlias(t)}` : ''));
+    else if (b.dataset.from) {
+      const got = aliases(ta.value, t), free = twice(t).filter((a) => !got.includes(a));
+      const name = free.length ? free[0] : pal.aliased && !got.length ? defaultAlias(t) : '';
+      add(t.toLowerCase() + (name ? ` ${name}` : ''));
+    }
     else if (b.dataset.as) { chosen[t] = b.dataset.as; offer(); }
   };
   $('#erase').onclick = () => put(erase(ta.value, ta.selectionStart, ta.selectionEnd));

@@ -104,5 +104,5 @@ th.n, td.n { text-align: right; } td.null { color: var(--n6); }
 @media (max-width: 40rem) {
   .box { padding: 1rem; } .cases a.box { padding: 0 0 1rem; } .intro .talk { padding: 1rem; margin-top: -2rem; } .says { display: block; } .says img, .story { grid-area: story; } .work { grid-area: work; position: sticky; top: 1rem; } .palette { grid-area: palette; margin: 0 4px; }
 .story .says img { float: left; width: 64px; height: 64px; margin: 4px 1rem .4rem 4px; }
-  .cover .scene { height: 26rem; background-size: 768px auto; background-position: 56% 100%; } .cover h1 { font-size: 4rem; } .bar { padding-block: .5rem; } .bar nav { flex: 1 0 100%; flex-wrap: nowrap; gap: 4px; } .bar nav a { flex: 1; max-width: 3rem; min-width: 0; padding: .4rem 0; } .bar p a { padding-inline: .6rem; }
+  .cover .scene { height: 26rem; background-size: 768px auto; background-position: 56% 100%; } .cover h1 { font-size: 4rem; } .bar { padding-block: .5rem; } .bar nav { flex: 1 0 100%; flex-wrap: nowrap; gap: 4px; } .bar nav a { flex: 1; max-width: 3rem; min-width: 0; padding: .4rem 0; } .bar nav.many { display: grid; grid-template-columns: repeat(9, 1fr); } .bar nav.many a { max-width: none; } .bar p a { padding-inline: .6rem; }
 }

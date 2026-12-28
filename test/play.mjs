@@ -63,17 +63,31 @@ try {
     check(pieces(got).join(' ') === pieces(sql).join(' '), `buttons build the answer, not: ${got}`);
   }
 
-  for (const c of CASES) for (const [i, q] of c.questions.entries()) {
-    await page.goto(`${url}#/${c.id}/${i + 1}`);
-    await page.waitForFunction((x) => document.querySelector('.story h1')?.textContent === x, q.title);
-    await page.waitForSelector('#run:not([disabled])');
-    if (c.id === 'locker' || c.id === 'ghost' && i < 9) await build(page, q.answer); else await type(q.answer);
-    if (c.id === 'ghost' && i === 1) await shot('buttons');
-    await page.click('#run');
-    const m = await message(); check(/holds up/.test(m), `${c.id} ${i + 1}: ${m}`);
-    if (c.id === 'chain' && i === 2) { await page.evaluate(() => scrollTo(0, 0)); await shot('chain'); }
-    if (i === c.questions.length - 1) check(await page.locator('text=Case closed').count() === 1, `${c.id} closes`);
+  const began = Date.now();
+  // each case in its own window, all at once
+  const saved = await Promise.all(CASES.map(async (c) => {
+    const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    p.on('pageerror', (e) => problems.push(`${c.id} page error: ${e.message}`));
+    for (const [i, q] of c.questions.entries()) {
+    await p.goto(`${url}#/${c.id}/${i + 1}`);
+    await p.waitForFunction((x) => document.querySelector('.story h1')?.textContent === x, q.title);
+    await p.waitForSelector('#run:not([disabled])', { timeout: 60000 });
+    if (!/^WITH|\(SELECT haou/.test(q.answer.replace(/\s+\(/g, ' ('))) await build(p, q.answer); else await p.fill('#sql', q.answer);
+    if (c.id === 'ghost' && i === 1) shots && await p.screenshot({ path: `${shots}/buttons.png` });
+    await p.click('#run');
+    await p.waitForFunction(() => { const m = document.querySelector('#message > div'); return m && !/^Asking/.test(m.textContent); }); const m = await p.textContent('#message'); check(/holds up/.test(m), `${c.id} ${i + 1}: ${m}`);
+    if (q.key === 'chain.3') { await p.evaluate(() => scrollTo(0, 0)); shots && await p.screenshot({ path: `${shots}/chain.png` }); }
+    if (i === c.questions.length - 1) check(await p.locator('text=Case closed').count() === 1, `${c.id} closes`);
   }
+    const state = await p.evaluate(() => localStorage.getItem('the-big-select'));
+    await p.context().close();
+    return JSON.parse(state);
+  }));
+  // bring the four sets of progress together on the first page
+  await page.goto('about:blank'); await page.goto(url);
+  await page.evaluate((all) => localStorage.setItem('the-big-select', JSON.stringify({ version: 1, solved: Object.assign({}, ...all.map((x) => x.solved)), drafts: {}, hints: {} })), saved);
+  await page.reload();
+  console.log(`every question answered in ${Date.now() - began} ms`);
   await page.goto(`${url}#/report/1`); await page.waitForSelector('#ev-0 td', { state: 'attached' }); await page.click('.evidence summary'); await shot('evidence');
   check(await page.locator('#ev-0 tbody tr').count() === 18, 'OTBI evidence fills in');
 
@@ -107,6 +121,7 @@ try {
   await phone.click('#erase'); await phone.click('[data-tab=filters]'); await phone.click("[data-piece='=']"); await phone.click('#run'); await phone.waitForSelector('#message .error, #message .note'); await snap('m-error');
   check(await phone.evaluate(() => document.querySelector('#message > div').getBoundingClientRect().bottom <= document.querySelector('.clauses').getBoundingClientRect().top), 'the message doesn’t cover the buttons');
   await phone.goto(`${url}#/ghost/2`); await phone.click('text=Write the query'); await phone.locator('[data-col=JOB_ID]').first().click(); await snap('m-scrolled');
+  await phone.goto(`${url}#/chain/6`); await phone.waitForSelector('text=Write the query'); await snap('m-long');
   check(await phone.evaluate(() => { const r = document.querySelector('.editor').getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }), 'the query stays in view');
 } finally { await browser.close(); server.kill(); }
 console.log(problems.length ? problems.join('\n') : 'Played through all cases: no problems.');
